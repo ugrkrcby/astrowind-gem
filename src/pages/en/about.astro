@@ -1,0 +1,96 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Content from '~/components/widgets/Content.astro';
+import Steps from '~/components/widgets/Steps.astro';
+import Timeline from '~/components/widgets/Timeline.astro';
+import Note from '~/components/widgets/Note.astro';
+
+const metadata = {
+  title: 'About Us',
+  description: 'About Karacabey Legal Law Office, our working methodology, and professional principles.',
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <HeroText
+    tagline="About Us"
+    title="Karacabey Legal Law Office"
+    subtitle="Independent, disciplined, and bilingual legal practice operating under the Turkish Attorneyship Act No. 1136 and the Rules of the Turkish Bar Association."
+  />
+
+  <Content
+    tagline="Our Approach"
+    title="Preventive Legal Counsel and Structured Dispute Management"
+    items={[
+      {
+        title: 'Analytical Assessment',
+        description:
+          'Clarifying the statutory framework and risk exposure at the outset to establish practical legal roadmaps.',
+      },
+      {
+        title: 'Confidentiality & Independence',
+        description:
+          'Strict adherence to professional secrecy, independence, and conflict-of-interest screening.',
+      },
+      {
+        title: 'Bilingual Execution',
+        description:
+          'Seamless Turkish and English legal documentation for domestic and cross-border commercial operations.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Karacabey Legal office interior' }}
+  />
+
+  <Steps
+    title="How We Work"
+    tagline="Methodology"
+    items={[
+      {
+        title: '1. Initial Review & Conflict Check',
+        description: 'Reviewing the matter scope and completing mandatory conflict-of-interest clearance.',
+        icon: 'tabler:file-text',
+      },
+      {
+        title: '2. Engagement & Scope Definition',
+        description: 'Establishing written engagement terms, deliverables, and communication cadence.',
+        icon: 'tabler:file-certificate',
+      },
+      {
+        title: '3. Execution & Regular Reporting',
+        description: 'Carrying out advisory, drafting, or litigation work with transparent status updates.',
+        icon: 'tabler:check',
+      },
+    ]}
+    image={{ src: '~/assets/images/hero-image.png', alt: 'Working methodology' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Steps>
+
+  <Timeline
+    title="Milestones"
+    tagline="History"
+    items={[
+      {
+        date: '20XX',
+        title: 'Foundation',
+        description: 'Karacabey Legal Law Office was established in Istanbul under the Istanbul Bar Association.',
+        icon: 'tabler:scale',
+      },
+      {
+        date: '20XX',
+        title: 'Bilingual Cross-Border Practice',
+        description: 'Expanded bilingual Turkish-English practice supporting international commercial matters and arbitration.',
+        icon: 'tabler:language',
+      },
+    ]}
+  />
+
+  <Note
+    title="Regulatory Notice:"
+    description="Karacabey Legal operates from its registered office in Istanbul in compliance with Turkish Bar Association rules and does not maintain branch or liaison offices."
+    icon="tabler:scale"
+  />
+</PageLayout>

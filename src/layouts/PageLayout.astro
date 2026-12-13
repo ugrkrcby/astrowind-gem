@@ -1,0 +1,55 @@
+---
+import Layout from '~/layouts/Layout.astro';
+import Header from '~/components/widgets/Header.astro';
+import Footer from '~/components/widgets/Footer.astro';
+
+import { getHeaderData, getFooterData } from '~/navigation';
+import { getLangFromUrl, getOtherLang, getAlternatePath, ROUTE_PAIRS, type Lang } from '~/i18n/routes';
+import { getUiText } from '~/i18n/ui';
+import type { MetaData } from '~/types';
+
+export interface Props {
+  metadata?: MetaData;
+  lang?: Lang;
+  alternates?: Partial<Record<Lang, string>>;
+}
+
+const { metadata, lang: propLang, alternates } = Astro.props;
+const lang = propLang ?? getLangFromUrl(Astro.url);
+const otherLang = getOtherLang(lang);
+const ui = getUiText(lang);
+
+const headerData = getHeaderData(lang);
+const footerData = getFooterData(lang);
+
+const targetHref = alternates?.[otherLang] ?? getAlternatePath(Astro.url.pathname, otherLang);
+const homeHref = ROUTE_PAIRS.home[lang];
+---
+
+<Layout metadata={metadata} lang={lang} alternates={alternates}>
+  <slot name="head" slot="head" />
+
+  <slot name="header">
+    <Header
+      {...headerData}
+      isSticky
+      showToggleTheme
+      homeHref={homeHref}
+      navAriaLabel={ui.navAria}
+      langSwitch={{
+        current: lang,
+        targetHref,
+        targetLabel: ui.switchLabel,
+        ariaLabel: ui.switchAria,
+      }}
+    />
+  </slot>
+
+  <main class="flex-1">
+    <slot />
+  </main>
+
+  <slot name="footer">
+    <Footer {...footerData} />
+  </slot>
+</Layout>

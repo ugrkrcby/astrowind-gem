@@ -1,0 +1,67 @@
+---
+import '~/assets/styles/tailwind.css';
+
+import { Font } from 'astro:assets';
+import { I18N, SITE } from 'astrowind:config';
+
+import CommonMeta from '~/components/common/CommonMeta.astro';
+import Favicons from '~/components/Favicons.astro';
+import CustomStyles from '~/components/CustomStyles.astro';
+import ApplyColorMode from '~/components/common/ApplyColorMode.astro';
+import Metadata from '~/components/common/Metadata.astro';
+import SiteVerification from '~/components/common/SiteVerification.astro';
+import Analytics from '~/components/common/Analytics.astro';
+import Intersect from '~/components/common/Intersect.astro';
+import { ClientRouter } from 'astro:transitions';
+
+import { getLangFromUrl, getAlternatePath, type Lang } from '~/i18n/routes';
+import type { MetaData as MetaDataType } from '~/types';
+
+export interface Props {
+  metadata?: MetaDataType;
+  lang?: Lang;
+  alternates?: Partial<Record<Lang, string>>;
+}
+
+const { metadata = {}, lang: propLang, alternates } = Astro.props;
+const { textDirection } = I18N;
+const lang = propLang ?? getLangFromUrl(Astro.url);
+
+const siteBase = Astro.site?.toString() || SITE?.site || 'https://karacabey.av.tr';
+const trPath = alternates?.tr ?? (lang === 'tr' ? Astro.url.pathname : getAlternatePath(Astro.url.pathname, 'tr'));
+const enPath = alternates?.en ?? (lang === 'en' ? Astro.url.pathname : getAlternatePath(Astro.url.pathname, 'en'));
+
+const trHref = trPath ? new URL(trPath, siteBase).toString() : undefined;
+const enHref = enPath ? new URL(enPath, siteBase).toString() : undefined;
+---
+
+<!doctype html>
+<html lang={lang} dir={textDirection} class="2xl:text-[20px]">
+  <head>
+    <CommonMeta />
+    <Favicons />
+    <Font cssVariable="--font-inter" preload />
+    <Font cssVariable="--font-newsreader" preload />
+    <CustomStyles />
+    <ApplyColorMode />
+    <Metadata {...metadata} />
+    <SiteVerification />
+    <Analytics />
+
+    {trHref && <link rel="alternate" hreflang="tr-TR" href={trHref} />}
+    {enHref && <link rel="alternate" hreflang="en-US" href={enHref} />}
+    {trHref && <link rel="alternate" hreflang="x-default" href={trHref} />}
+
+    <link rel="preconnect" href="https://images.unsplash.com" />
+
+    <ClientRouter fallback="swap" />
+
+    <slot name="head" />
+  </head>
+
+  <body class="antialiased text-default bg-page tracking-tight min-h-screen flex flex-col">
+    <slot />
+
+    <Intersect />
+  </body>
+</html>

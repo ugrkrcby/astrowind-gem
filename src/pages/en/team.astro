@@ -1,0 +1,64 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Team from '~/components/widgets/Team.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+
+const metadata = {
+  title: 'Team',
+  description: 'Attorneys at Karacabey Legal Law Office, including bar registrations, education, and languages.',
+};
+
+const teamSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  itemListElement: [
+    {
+      '@type': 'Person',
+      name: 'Atty. [Full Name]',
+      jobTitle: 'Founding Attorney',
+      worksFor: {
+        '@type': 'LegalService',
+        name: 'Karacabey Legal Law Office',
+      },
+    },
+  ],
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <StructuredData slot="head" schema={teamSchema} />
+
+  <HeroText
+    tagline="Our Team"
+    title="Attorneys"
+    subtitle="Bar registrations, academic credentials, and working languages of our attorneys in accordance with Turkish Bar Association regulations."
+  />
+
+  <Team
+    columns={3}
+    members={[
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Founding Attorney · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'Education: [University Name] Faculty of Law · Admitted: 20XX · Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Atty. [Full Name]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Senior Associate · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'Education: [University Name] Faculty of Law · Admitted: 20XX · Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Atty. [Full Name]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Associate · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'Education: [University Name] Faculty of Law · Admitted: 20XX · Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Atty. [Full Name]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+    ]}
+  />
+</PageLayout>

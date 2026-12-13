@@ -1,0 +1,74 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Contact from '~/components/widgets/Contact.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+
+const metadata = {
+  title: 'Contact',
+  description: 'Contact Karacabey Legal Law Office in Istanbul: address, phone, email, KEP, and written inquiry form.',
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <HeroText
+    tagline="Contact"
+    title="Contact Our Office"
+    subtitle="Reach our Istanbul office using the contact details below or send a general inquiry via the written form."
+  />
+
+  <Contact
+    id="contact-form"
+    title="Written Inquiry Form"
+    subtitle="Submitting this form is solely for general communication and does not create an attorney-client relationship. Please refrain from transmitting confidential or privileged materials through this form."
+    inputs={[
+      { type: 'text', name: 'fullName', label: 'Full Name', placeholder: 'Your full name', autocomplete: 'name' },
+      { type: 'email', name: 'email', label: 'Email Address', placeholder: 'name@company.com', autocomplete: 'email' },
+      { type: 'tel', name: 'phone', label: 'Telephone (Optional)', placeholder: '+90 (5XX) XXX XX XX', autocomplete: 'tel' },
+      { type: 'text', name: 'subject', label: 'Subject', placeholder: 'Subject of inquiry' },
+    ]}
+    textarea={{
+      label: 'Message',
+      name: 'message',
+      placeholder: 'Please provide a brief overview of your inquiry...',
+      rows: 5,
+    }}
+    disclaimer={{
+      label:
+        'I acknowledge that I have read the <a href="/en/privacy-kvkk" class="underline text-primary">Privacy & KVKK Notice</a> regarding the processing of my contact details.',
+    }}
+    button="Send Message"
+    description="Messages are reviewed during standard business hours (GMT+3)."
+  />
+
+  <Features2
+    title="Office Information"
+    columns={4}
+    items={[
+      {
+        title: 'Office Address',
+        description: '[Street, Building No, Floor/Suite, District, Istanbul, Türkiye]',
+        icon: 'tabler:map-pin',
+      },
+      {
+        title: 'Telephone',
+        description: '+90 (212) XXX XX XX',
+        icon: 'tabler:phone',
+      },
+      {
+        title: 'Email & KEP',
+        description: 'info@karacabey.av.tr · karacabey@hs01.kep.tr',
+        icon: 'tabler:mail',
+      },
+      {
+        title: 'Business Hours',
+        description: 'Monday – Friday · 09:00 – 18:00 (GMT+3)',
+        icon: 'tabler:clock',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Features2>
+</PageLayout>

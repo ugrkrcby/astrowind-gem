@@ -1,0 +1,74 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Contact from '~/components/widgets/Contact.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+
+const metadata = {
+  title: 'İletişim',
+  description: 'Karacabey Legal Avukatlık Bürosu adres, telefon, e-posta, KEP bilgileri ve iletişim formu.',
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <HeroText
+    tagline="İletişim"
+    title="Büromuzla İletişime Geçin"
+    subtitle="Adres, telefon, KEP ve e-posta bilgilerimize aşağıdan ulaşabilir; ön bilgilendirme taleplerinizi form aracılığıyla iletebilirsiniz."
+  />
+
+  <Contact
+    id="iletisim-formu"
+    title="Yazılı İletişim Formu"
+    subtitle="Bu form aracılığıyla iletilen mesajlar yalnızca iletişim amaçlı olup vekâlet ilişkisi tesis etmez. Gizli veya dava dosyasına ilişkin özel nitelikli belgeleri lütfen bu form üzerinden paylaşmayınız."
+    inputs={[
+      { type: 'text', name: 'fullName', label: 'Ad Soyad', placeholder: 'Adınız ve soyadınız', autocomplete: 'name' },
+      { type: 'email', name: 'email', label: 'E-posta Adresi', placeholder: 'ornek@sirket.com', autocomplete: 'email' },
+      { type: 'tel', name: 'phone', label: 'Telefon (İsteğe Bağlı)', placeholder: '+90 (5XX) XXX XX XX', autocomplete: 'tel' },
+      { type: 'text', name: 'subject', label: 'Konu', placeholder: 'İletişim konusu' },
+    ]}
+    textarea={{
+      label: 'Mesajınız',
+      name: 'message',
+      placeholder: 'Talebinizi kısaca özetleyiniz...',
+      rows: 5,
+    }}
+    disclaimer={{
+      label:
+        'Kişisel verilerimin iletişim talebimin değerlendirilmesi amacıyla işlenmesine ilişkin <a href="/kvkk" class="underline text-primary">KVKK Aydınlatma Metni</a>\'ni okudum ve anladım.',
+    }}
+    button="Mesaj Gönder"
+    description="Mesajınız mesai saatleri içerisinde incelenerek en kısa sürede dönüş yapılacaktır."
+  />
+
+  <Features2
+    title="Büro İletişim Bilgileri"
+    columns={4}
+    items={[
+      {
+        title: 'Büro Adresi',
+        description: '[Mahalle, Cadde, No, Kat/Daire, İlçe / İstanbul]',
+        icon: 'tabler:map-pin',
+      },
+      {
+        title: 'Telefon',
+        description: '+90 (212) XXX XX XX',
+        icon: 'tabler:phone',
+      },
+      {
+        title: 'E-posta ve KEP',
+        description: 'info@karacabey.av.tr · karacabey@hs01.kep.tr',
+        icon: 'tabler:mail',
+      },
+      {
+        title: 'Çalışma Saatleri',
+        description: 'Pazartesi – Cuma · 09:00 – 18:00',
+        icon: 'tabler:clock',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Features2>
+</PageLayout>

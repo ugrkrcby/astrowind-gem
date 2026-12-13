@@ -1,0 +1,216 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import Hero2 from '~/components/widgets/Hero2.astro';
+import Note from '~/components/widgets/Note.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+import Content from '~/components/widgets/Content.astro';
+import Team from '~/components/widgets/Team.astro';
+import BlogLatestPosts from '~/components/widgets/BlogLatestPosts.astro';
+import FAQs from '~/components/widgets/FAQs.astro';
+import CallToAction from '~/components/widgets/CallToAction.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+
+const metadata = {
+  title: 'Karacabey Legal | Law Office in Istanbul',
+  ignoreTitleTemplate: true,
+  description:
+    'Karacabey Legal is an Istanbul-based law office providing bilingual legal advisory and representation in corporate law, contracts, dispute resolution, and data protection.',
+};
+
+const legalServiceSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'LegalService',
+  name: 'Karacabey Legal Law Office',
+  url: 'https://karacabey.av.tr/en',
+  availableLanguage: ['Turkish', 'English'],
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Istanbul',
+    addressCountry: 'TR',
+  },
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <StructuredData slot="head" schema={legalServiceSchema} />
+
+  <Hero2
+    tagline="Law Office · Istanbul"
+    title="Disciplined Legal Advisory in Corporate Law and Dispute Resolution"
+    subtitle="Karacabey Legal advises and represents domestic and international clients in Turkish and English across corporate governance, commercial contracts, regulatory compliance, and dispute resolution."
+    actions={[
+      { text: 'Practice Areas', href: '/en/practice-areas', variant: 'primary' },
+      { text: 'Contact Details', href: '/en/contact', variant: 'secondary' },
+    ]}
+    image={{
+      src: '~/assets/images/hero-image.png',
+      alt: 'Karacabey Legal Law Office workspace',
+    }}
+  />
+
+  <Note
+    title="Professional Notice:"
+    description="All materials on this website are provided strictly for general informational purposes in compliance with Turkish Bar Association (TBB) regulations and do not constitute legal advice or advertising."
+    icon="tabler:scale"
+  />
+
+  <Features2
+    id="practice-areas"
+    tagline="Areas of Practice"
+    title="Practice Areas"
+    subtitle="An overview of the core areas of Turkish and cross-border law in which our office practices."
+    columns={3}
+    items={[
+      {
+        title: 'Corporate & Commercial Law',
+        description:
+          'Company incorporations, general assembly and board governance, corporate restructurings, and commercial transactions.',
+        icon: 'tabler:building-bank',
+        href: '/en/practice-areas#corporate',
+      },
+      {
+        title: 'Dispute Resolution & Arbitration',
+        description:
+          'Commercial litigation, interim injunctive relief, mediation, and domestic or international arbitration proceedings.',
+        icon: 'tabler:gavel',
+        href: '/en/practice-areas#disputes',
+      },
+      {
+        title: 'Contracts & Obligations',
+        description:
+          'Drafting and review of distribution, agency, service, licensing, joint venture, and cross-border commercial agreements.',
+        icon: 'tabler:file-text',
+        href: '/en/practice-areas#contracts',
+      },
+      {
+        title: 'Employment & Labor Law',
+        description:
+          'Employment agreements, workplace policies, regulatory compliance reviews, and representation in labor disputes.',
+        icon: 'tabler:briefcase',
+        href: '/en/practice-areas#employment',
+      },
+      {
+        title: 'Data Protection (KVKK / GDPR)',
+        description:
+          'Data inventories, privacy notices, cross-border data transfer mechanisms, and compliance programs under Turkish Law No. 6698.',
+        icon: 'tabler:shield-lock',
+        href: '/en/practice-areas#data-protection',
+      },
+      {
+        title: 'Real Estate & Construction Law',
+        description:
+          'Commercial lease agreements, real estate acquisitions, and construction contract advisory and disputes.',
+        icon: 'tabler:building',
+        href: '/en/practice-areas#real-estate',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Features2>
+
+  <Content
+    isReversed
+    tagline="Our Principles"
+    title="Transparent Process and Bilingual Legal Practice"
+    items={[
+      {
+        title: 'Turkish & English Documentation',
+        description:
+          'Consistent bilingual drafting and reporting tailored for international businesses operating in or with Türkiye.',
+        icon: 'tabler:language',
+      },
+      {
+        title: 'Adherence to Professional Ethics',
+        description:
+          'Strict confidentiality, independence, conflict checks, and structured matter reporting at every stage.',
+        icon: 'tabler:shield-check',
+      },
+      {
+        title: 'Continuous Regulatory Monitoring',
+        description:
+          'Systematic tracking of legislative developments and case law affecting corporate and commercial operations.',
+        icon: 'tabler:book',
+      },
+    ]}
+    image={{
+      src: '~/assets/images/default.png',
+      alt: 'Karacabey Legal law library',
+    }}
+  />
+
+  <Team
+    id="team"
+    tagline="Our Team"
+    title="Attorneys"
+    subtitle="Bar registrations, academic backgrounds, and working languages of our attorneys."
+    columns={3}
+    members={[
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Founding Attorney · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'LL.B., [University Name] Faculty of Law. Admitted: 20XX. Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Founding Attorney portrait' },
+      },
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Senior Associate · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'LL.B., [University Name] Faculty of Law. Admitted: 20XX. Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Senior Associate portrait' },
+      },
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Associate · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'LL.B., [University Name] Faculty of Law. Admitted: 20XX. Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Associate portrait' },
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Team>
+
+  <BlogLatestPosts
+    lang="en"
+    title="Legal Publications & Briefings"
+    information="General legal notes and legislative updates prepared by our team."
+    count={3}
+    linkText="View all publications"
+    linkUrl="/en/publications"
+  />
+
+  <FAQs
+    title="Frequently Asked Questions"
+    tagline="Information"
+    schema={true}
+    items={[
+      {
+        title: 'Does submitting a message through the contact form create an attorney-client relationship?',
+        description:
+          'No. Sending an inquiry via our website or email does not establish an attorney-client relationship unless formally agreed in writing following a conflict check.',
+      },
+      {
+        title: 'In which languages does Karacabey Legal operate?',
+        description:
+          'Our office conducts legal advisory, contract drafting, and client communication in both Turkish and English.',
+      },
+      {
+        title: 'Are the articles in the Publications section considered legal advice?',
+        description:
+          'No. All briefing notes are published for general informational purposes only and should not be relied upon as formal legal advice for specific matters.',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </FAQs>
+
+  <CallToAction
+    title="Contact & Office Inquiries"
+    subtitle="Find our Istanbul office address, telephone, registered electronic mail (KEP), and written inquiry form."
+    actions={[{ text: 'Contact Page', href: '/en/contact', variant: 'primary' }]}
+  />
+</PageLayout>

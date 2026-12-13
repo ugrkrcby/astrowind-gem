@@ -1,0 +1,160 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Content from '~/components/widgets/Content.astro';
+import CallToAction from '~/components/widgets/CallToAction.astro';
+import Note from '~/components/widgets/Note.astro';
+
+const metadata = {
+  title: 'Practice Areas',
+  description:
+    'Practice areas of Karacabey Legal Law Office: corporate law, dispute resolution, contracts, employment, KVKK/GDPR data protection, and real estate.',
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <HeroText
+    tagline="Areas of Practice"
+    title="Practice Areas"
+    subtitle="Pursuant to Article 7/1-(d) of the Turkish Bar Association Advertising Prohibition Regulation, the following outlines our office's areas of activity without implying official specialization."
+  />
+
+  <Content
+    id="corporate"
+    tagline="01"
+    title="Corporate & Commercial Law"
+    items={[
+      {
+        title: 'Incorporation & Corporate Governance',
+        description:
+          'Formation of joint-stock and limited liability companies, general assemblies, board resolutions, and articles of association.',
+      },
+      {
+        title: 'Share Transfers & Restructurings',
+        description:
+          'Share transfer documentation, shareholders agreements, mergers, spin-offs, and corporate conversions.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Corporate and Commercial Law' }}
+  />
+
+  <Content
+    id="disputes"
+    isReversed
+    tagline="02"
+    title="Dispute Resolution & Arbitration"
+    items={[
+      {
+        title: 'Commercial Litigation',
+        description:
+          'Representation before Turkish commercial and civil courts in contractual, corporate, and unfair competition disputes.',
+      },
+      {
+        title: 'Mediation & Arbitration',
+        description:
+          'Mandatory and voluntary mediation proceedings alongside domestic and international commercial arbitration.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Dispute Resolution and Arbitration' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Content
+    id="contracts"
+    tagline="03"
+    title="Contracts & Obligations"
+    items={[
+      {
+        title: 'Commercial Contract Drafting',
+        description:
+          'Bilingual drafting of service, supply, distribution, agency, licensing, and non-disclosure agreements.',
+      },
+      {
+        title: 'Contract Risk Review & Negotiation',
+        description:
+          'Alignment of commercial agreements with the Turkish Code of Obligations and international business standards.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Contracts and Obligations' }}
+  />
+
+  <Content
+    id="employment"
+    isReversed
+    tagline="04"
+    title="Employment & Labor Law"
+    items={[
+      {
+        title: 'Workplace Documentation',
+        description:
+          'Employment agreements, internal regulations, confidentiality undertakings, and non-compete clauses.',
+      },
+      {
+        title: 'Employment Disputes',
+        description:
+          'Termination procedures, mandatory mediation, and representation before Turkish labor courts.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Employment and Labor Law' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Content
+    id="data-protection"
+    tagline="05"
+    title="Data Protection (KVKK / GDPR)"
+    items={[
+      {
+        title: 'Compliance & Data Inventories',
+        description:
+          'Processing inventories, privacy notices, retention and destruction policies under Turkish Law No. 6698 (KVKK).',
+      },
+      {
+        title: 'Cross-Border Data Transfers',
+        description:
+          'Standard contractual clauses and international data transfer documentation under amended KVKK Article 9.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Data Protection Law' }}
+  />
+
+  <Content
+    id="real-estate"
+    isReversed
+    tagline="06"
+    title="Real Estate & Construction Law"
+    items={[
+      {
+        title: 'Leases & Property Transactions',
+        description: 'Commercial lease drafting, title deed due diligence, and real estate acquisition processes.',
+      },
+      {
+        title: 'Construction Agreements',
+        description: 'Contractor and development agreements as well as construction-related dispute representation.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Real Estate and Construction Law' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Note
+    title="Notice:"
+    description="The areas listed above are descriptive of our office's practice and do not represent any claim of exclusive specialization."
+    icon="tabler:scale"
+  />
+
+  <CallToAction
+    title="Contact"
+    subtitle="Visit our contact page for office details or to submit a general inquiry."
+    actions={[{ text: 'Contact Us', href: '/en/contact', variant: 'primary' }]}
+  />
+</PageLayout>

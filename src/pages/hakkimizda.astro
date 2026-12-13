@@ -1,0 +1,102 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Content from '~/components/widgets/Content.astro';
+import Steps from '~/components/widgets/Steps.astro';
+import Timeline from '~/components/widgets/Timeline.astro';
+import Note from '~/components/widgets/Note.astro';
+
+const metadata = {
+  title: 'Hakkımızda',
+  description: 'Karacabey Legal Avukatlık Bürosu çalışma yaklaşımı, kurumsal ilkeleri ve mesleki standartları.',
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <HeroText
+    tagline="Hakkımızda"
+    title="Karacabey Legal Avukatlık Bürosu"
+    subtitle="1136 sayılı Avukatlık Kanunu ve meslek kuralları çerçevesinde bağımsız, özenli ve çift dilli hukuki temsil."
+  />
+
+  <Content
+    tagline="Kurumsal Yaklaşım"
+    title="Önleyici Hukuk ve Sistematik Uyuşmazlık Yönetimi"
+    items={[
+      {
+        title: 'Analitik Değerlendirme',
+        description:
+          'Hukuki süreçlerin başında risk ve mevzuat çerçevesinin netleştirilmesi ve uygulanabilir yol haritalarının oluşturulması.',
+      },
+      {
+        title: 'Gizlilik ve Bağımsızlık',
+        description:
+          'Müvekkil bilgilerinin korunması, mesleki sır saklama yükümlülüğü ve çıkar çatışması denetimi.',
+      },
+      {
+        title: 'Çift Dilli İletişim',
+        description:
+          'Yurt içi ve yurt dışı paydaşlarla yürütülen işlemlerde Türkçe ve İngilizce dokümantasyon bütünlüğü.',
+      },
+    ]}
+    image={{
+      src: '~/assets/images/default.png',
+      alt: 'Karacabey Legal ofis içi',
+    }}
+  />
+
+  <Steps
+    title="Çalışma Sürecimiz"
+    tagline="Metodoloji"
+    items={[
+      {
+        title: '1. Ön Değerlendirme ve Kapsam Belirleme',
+        description: 'Hukuki konunun ve ilgili belgelerin incelenerek çıkar çatışması kontrolünün yapılması.',
+        icon: 'tabler:file-text',
+      },
+      {
+        title: '2. Vekâlet ve Çalışma Planı',
+        description: 'Kapsam, iletişim takvimi ve raporlama esaslarının yazılı olarak belirlenmesi.',
+        icon: 'tabler:file-certificate',
+      },
+      {
+        title: '3. Süreç Takibi ve Düzenli Raporlama',
+        description: 'Sözleşme, danışmanlık veya dava aşamalarının şeffaf biçimde yürütülmesi.',
+        icon: 'tabler:check',
+      },
+    ]}
+    image={{
+      src: '~/assets/images/hero-image.png',
+      alt: 'Çalışma süreci',
+    }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Steps>
+
+  <Timeline
+    title="Büro Kronolojisi"
+    tagline="Geçmişimiz"
+    items={[
+      {
+        date: '20XX',
+        title: 'Kuruluş',
+        description: 'Karacabey Legal Avukatlık Bürosu İstanbul Barosu bünyesinde faaliyetlerine başlamıştır.',
+        icon: 'tabler:scale',
+      },
+      {
+        date: '20XX',
+        title: 'Çift Dilli Kurumsal Uygulama',
+        description: 'Uluslararası ticari sözleşmeler ve sınır ötesi uyuşmazlıklarda Türkçe-İngilizce çalışma altyapısı genişletilmiştir.',
+        icon: 'tabler:language',
+      },
+    ]}
+  />
+
+  <Note
+    title="Yasal Bilgilendirme:"
+    description="Büromuz Türkiye Barolar Birliği ve İstanbul Barosu meslek kurallarına tabidir; şube veya irtibat bürosu yapılanması bulunmamaktadır."
+    icon="tabler:scale"
+  />
+</PageLayout>

@@ -1,0 +1,33 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import { getLangFromUrl, ROUTE_PAIRS } from '~/i18n/routes';
+import { getUiText } from '~/i18n/ui';
+
+const lang = getLangFromUrl(Astro.url);
+const ui = getUiText(lang);
+
+const metadata = {
+  title: `404 — ${ui.notFoundTitle}`,
+  robots: { index: false, follow: false },
+};
+---
+
+<PageLayout metadata={metadata} lang={lang}>
+  <section class="flex items-center h-full p-12 sm:p-16">
+    <div class="container flex flex-col items-center justify-center px-5 mx-auto my-8">
+      <div class="max-w-md text-center">
+        <h1 class="mb-6 font-heading font-bold text-8xl text-primary">404</h1>
+        <p class="text-2xl md:text-3xl font-heading font-semibold text-heading">{ui.notFoundTitle}</p>
+        <p class="mt-4 mb-8 text-base text-muted">{ui.notFoundDesc}</p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <a rel="noopener noreferrer" href={ROUTE_PAIRS.home.tr} class="btn-primary">
+            Ana Sayfa (TR)
+          </a>
+          <a rel="noopener noreferrer" href={ROUTE_PAIRS.home.en} class="btn-secondary">
+            Home (EN)
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</PageLayout>

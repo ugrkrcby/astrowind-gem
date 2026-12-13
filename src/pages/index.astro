@@ -1,0 +1,225 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import Hero2 from '~/components/widgets/Hero2.astro';
+import Note from '~/components/widgets/Note.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+import Content from '~/components/widgets/Content.astro';
+import Team from '~/components/widgets/Team.astro';
+import BlogLatestPosts from '~/components/widgets/BlogLatestPosts.astro';
+import FAQs from '~/components/widgets/FAQs.astro';
+import CallToAction from '~/components/widgets/CallToAction.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+
+const metadata = {
+  title: 'Karacabey Legal | Avukatlık Bürosu',
+  ignoreTitleTemplate: true,
+  description:
+    'Karacabey Legal Avukatlık Bürosu; şirketler hukuku, sözleşmeler, uyuşmazlık çözümü ve KVKK uyum süreçlerinde Türkçe ve İngilizce hukuki faaliyet yürütmektedir.',
+};
+
+const legalServiceSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'LegalService',
+  name: 'Karacabey Legal Avukatlık Bürosu',
+  url: 'https://karacabey.av.tr',
+  availableLanguage: ['Turkish', 'English'],
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'İstanbul',
+    addressCountry: 'TR',
+  },
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <StructuredData slot="head" schema={legalServiceSchema} />
+
+  <Hero2
+    tagline="Avukatlık Bürosu · İstanbul"
+    title="Kurumsal Hukuk ve Uyuşmazlık Çözümünde Disiplinli Yaklaşım"
+    subtitle="Karacabey Legal; ticaret, şirketler, sözleşmeler ve uyuşmazlık yönetimi alanlarında yerli ve uluslararası müvekkillere Türkçe ve İngilizce hukuki danışmanlık ve temsil faaliyetleri yürütmektedir."
+    actions={[
+      { text: 'Çalışma Alanları', href: '/calisma-alanlari', variant: 'primary' },
+      { text: 'İletişim Bilgileri', href: '/iletisim', variant: 'secondary' },
+    ]}
+    image={{
+      src: '~/assets/images/hero-image.png', // TODO: ~/assets/images/karacabey-office.jpg ile değiştirin
+      alt: 'Karacabey Legal Avukatlık Bürosu çalışma alanı',
+    }}
+  />
+
+  <Note
+    title="Mesleki Bilgilendirme:"
+    description="Bu internet sitesinde yer alan içerikler 1136 sayılı Avukatlık Kanunu ve TBB Reklam Yasağı Yönetmeliği uyarınca yalnızca genel bilgilendirme amaçlıdır; hukuki görüş veya reklam niteliği taşımaz."
+    icon="tabler:scale"
+  />
+
+  <Features2
+    id="calisma-alanlari"
+    tagline="Faaliyet Alanları"
+    title="Çalışma Alanlarımız"
+    subtitle="Büromuzun mesleki faaliyet yürüttüğü temel hukuk dalları aşağıda özetlenmiştir."
+    columns={3}
+    items={[
+      {
+        title: 'Şirketler ve Ticaret Hukuku',
+        description:
+          'Şirket kuruluşları, genel kurul ve yönetim kurulu süreçleri, esas sözleşme değişiklikleri ve kurumsal yönetim.',
+        icon: 'tabler:building-bank',
+        href: '/calisma-alanlari#sirketler',
+      },
+      {
+        title: 'Uyuşmazlık Çözümü ve Tahkim',
+        description:
+          'Ticari davalar, ihtiyati tedbir süreçleri, arabuluculuk görüşmeleri ile ulusal ve uluslararası tahkim yargılamaları.',
+        icon: 'tabler:gavel',
+        href: '/calisma-alanlari#uyusmazlik',
+      },
+      {
+        title: 'Sözleşmeler ve Borçlar Hukuku',
+        description:
+          'Distribütörlük, bayilik, hizmet, lisans, ortak girişim ve uluslararası ticari sözleşmelerin hazırlanması ve incelenmesi.',
+        icon: 'tabler:file-text',
+        href: '/calisma-alanlari#sozlesmeler',
+      },
+      {
+        title: 'İş ve Sosyal Güvenlik Hukuku',
+        description:
+          'İş sözleşmeleri, işyeri iç yönetmelikleri, uyum incelemeleri ve iş uyuşmazlıklarında temsil süreçleri.',
+        icon: 'tabler:briefcase',
+        href: '/calisma-alanlari#is-hukuku',
+      },
+      {
+        title: 'Kişisel Verilerin Korunması (KVKK)',
+        description:
+          'Veri işleme envanteri, aydınlatma metinleri, yurt dışına aktarım dokümantasyonu ve KVKK / GDPR uyum süreçleri.',
+        icon: 'tabler:shield-lock',
+        href: '/calisma-alanlari#kvkk',
+      },
+      {
+        title: 'Gayrimenkul ve İnşaat Hukuku',
+        description:
+          'Ticari kira sözleşmeleri, taşınmaz devir süreçleri ve inşaat sözleşmelerinden doğan uyuşmazlıkların takibi.',
+        icon: 'tabler:building',
+        href: '/calisma-alanlari#gayrimenkul',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Features2>
+
+  <Content
+    isReversed
+    tagline="Çalışma İlkelerimiz"
+    title="Şeffaf Süreç ve Çift Dilli Hukuki Temsil"
+    items={[
+      {
+        title: 'Türkçe ve İngilizce Dokümantasyon',
+        description:
+          'Sınır ötesi ticari ilişkilerde ve kurumsal süreçlerde her iki dilde tutarlı sözleşme ve yazılı bilgilendirme.',
+        icon: 'tabler:language',
+      },
+      {
+        title: 'Meslek Kurallarına Bağlılık',
+        description:
+          'Sır saklama, bağımsızlık ve özen yükümlülüğü çerçevesinde disiplinli dosya takibi ve düzenli raporlama.',
+        icon: 'tabler:shield-check',
+      },
+      {
+        title: 'Mevzuat ve İçtihat Takibi',
+        description:
+          'Değişen düzenlemeler ile güncel yargı kararlarının ticari ve kurumsal süreçlere etkisinin sistematik analizi.',
+        icon: 'tabler:book',
+      },
+    ]}
+    image={{
+      src: '~/assets/images/default.png', // TODO: ~/assets/images/karacabey-library.jpg ile değiştirin
+      alt: 'Karacabey Legal hukuk kitaplığı',
+    }}
+  />
+
+  <Team
+    id="ekibimiz"
+    tagline="Ekibimiz"
+    title="Avukatlarımız"
+    subtitle="Büromuzda görev yapan avukatların baro kayıt, eğitim ve yabancı dil bilgilerine aşağıdan ulaşabilirsiniz."
+    columns={3}
+    members={[
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Kurucu Avukat · İstanbul Barosu (Sicil: XXXXX · TBB: XXXXX)',
+        bio: 'Hukuk Fakültesi mezunu. Mesleğe başlangıç: 20XX. Yabancı diller: İngilizce.',
+        image: {
+          src: '~/assets/images/default.png', // TODO: ~/assets/images/team-1.jpg ile değiştirin
+          alt: 'Kurucu Avukat portresi',
+        },
+      },
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Kıdemli Avukat · İstanbul Barosu (Sicil: XXXXX · TBB: XXXXX)',
+        bio: 'Hukuk Fakültesi mezunu. Mesleğe başlangıç: 20XX. Yabancı diller: İngilizce.',
+        image: {
+          src: '~/assets/images/default.png', // TODO: ~/assets/images/team-2.jpg ile değiştirin
+          alt: 'Kıdemli Avukat portresi',
+        },
+      },
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Avukat · İstanbul Barosu (Sicil: XXXXX · TBB: XXXXX)',
+        bio: 'Hukuk Fakültesi mezunu. Mesleğe başlangıç: 20XX. Yabancı diller: İngilizce.',
+        image: {
+          src: '~/assets/images/default.png', // TODO: ~/assets/images/team-3.jpg ile değiştirin
+          alt: 'Avukat portresi',
+        },
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Team>
+
+  <BlogLatestPosts
+    lang="tr"
+    title="Hukuki Yayınlar ve Bilgi Notları"
+    information="Mevzuat değişiklikleri ve yargı kararlarına ilişkin genel bilgilendirme metinlerimiz."
+    count={3}
+    linkText="Tüm yayınları görüntüle"
+    linkUrl="/yayinlar"
+  />
+
+  <FAQs
+    title="Sıkça Sorulan Sorular"
+    tagline="Bilgilendirme"
+    schema={true}
+    items={[
+      {
+        title: 'Web sitesindeki iletişim formu aracılığıyla gönderilen mesajlar vekâlet ilişkisi kurar mı?',
+        description:
+          'Hayır. İletişim kanallarımız üzerinden iletilen ön bilgilendirme mesajları tek başına avukat-müvekkil (vekâlet) ilişkisi tesis etmez.',
+      },
+      {
+        title: 'Büronuzda hangi dillerde hukuki destek yürütülmektedir?',
+        description:
+          'Karacabey Legal bünyesinde Türkçe ve İngilizce dillerinde sözleşme incelemesi, yazılı bilgilendirme ve temsil süreçleri yürütülmektedir.',
+      },
+      {
+        title: 'Yayınlar bölümündeki makaleler hukuki mütalaa yerine geçer mi?',
+        description:
+          'Hayır. Yayınlar bölümünde paylaşılan tüm metinler genel bilgilendirme ve akademik değerlendirme amaçlıdır; her somut uyuşmazlık kendi koşullarına göre ayrıca değerlendirilmelidir.',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </FAQs>
+
+  <CallToAction
+    title="İletişim ve Görüşme Talebi"
+    subtitle="Büromuzun adres, telefon, KEP bilgilerine ve yazılı iletişim formuna iletişim sayfamızdan ulaşabilirsiniz."
+    actions={[{ text: 'İletişim Sayfası', href: '/iletisim', variant: 'primary' }]}
+  />
+</PageLayout>

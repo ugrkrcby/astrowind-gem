@@ -1,0 +1,64 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Team from '~/components/widgets/Team.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+
+const metadata = {
+  title: 'Ekibimiz',
+  description: 'Karacabey Legal Avukatlık Bürosu avukat kadrosu, baro sicil, mezuniyet ve yabancı dil bilgileri.',
+};
+
+const teamSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  itemListElement: [
+    {
+      '@type': 'Person',
+      name: 'Av. [Ad Soyad]',
+      jobTitle: 'Kurucu Avukat',
+      worksFor: {
+        '@type': 'LegalService',
+        name: 'Karacabey Legal Avukatlık Bürosu',
+      },
+    },
+  ],
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <StructuredData slot="head" schema={teamSchema} />
+
+  <HeroText
+    tagline="Ekibimiz"
+    title="Avukat Kadromuz"
+    subtitle="TBB Reklam Yasağı Yönetmeliği m. 7/1-(d) uyarınca avukatlarımızın kayıtlı olduğu baro, sicil numaraları, mezuniyet ve yabancı dil bilgileri aşağıda yer almaktadır."
+  />
+
+  <Team
+    columns={3}
+    members={[
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Kurucu Avukat · İstanbul Barosu (Sicil No: XXXXX · TBB Sicil No: XXXXX)',
+        bio: 'Üniversite: [Üniversite Adı] Hukuk Fakültesi · Mesleğe Başlama: 20XX · Yabancı Diller: İngilizce.',
+        image: { src: '~/assets/images/default.png', alt: 'Av. [Ad Soyad]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Kıdemli Avukat · İstanbul Barosu (Sicil No: XXXXX · TBB Sicil No: XXXXX)',
+        bio: 'Üniversite: [Üniversite Adı] Hukuk Fakültesi · Mesleğe Başlama: 20XX · Yabancı Diller: İngilizce.',
+        image: { src: '~/assets/images/default.png', alt: 'Av. [Ad Soyad]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Avukat · İstanbul Barosu (Sicil No: XXXXX · TBB Sicil No: XXXXX)',
+        bio: 'Üniversite: [Üniversite Adı] Hukuk Fakültesi · Mesleğe Başlama: 20XX · Yabancı Diller: İngilizce.',
+        image: { src: '~/assets/images/default.png', alt: 'Av. [Ad Soyad]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+    ]}
+  />
+</PageLayout>

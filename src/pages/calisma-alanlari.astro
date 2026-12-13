@@ -1,0 +1,150 @@
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Content from '~/components/widgets/Content.astro';
+import CallToAction from '~/components/widgets/CallToAction.astro';
+import Note from '~/components/widgets/Note.astro';
+
+const metadata = {
+  title: 'Çalışma Alanları',
+  description:
+    'Karacabey Legal Avukatlık Bürosu faaliyet alanları: şirketler hukuku, uyuşmazlık çözümü, sözleşmeler, iş hukuku, KVKK ve gayrimenkul hukuku.',
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <HeroText
+    tagline="Faaliyet Alanları"
+    title="Çalışma Alanlarımız"
+    subtitle="TBB Reklam Yasağı Yönetmeliği m. 7/1-(d) kapsamında, uzmanlık iddiası taşımaksızın büromuzun faaliyet gösterdiği temel hukuk alanları aşağıda yer almaktadır."
+  />
+
+  <Content
+    id="sirketler"
+    tagline="01"
+    title="Şirketler ve Ticaret Hukuku"
+    items={[
+      {
+        title: 'Kuruluş ve Kurumsal Yönetim',
+        description: 'Anonim ve limited şirket kuruluşları, genel kurul, yönetim kurulu kararları ve esas sözleşme tadilleri.',
+      },
+      {
+        title: 'Pay Devirleri ve Yeniden Yapılandırma',
+        description: 'Hisse devir süreçleri, pay sahipleri sözleşmeleri, birleşme, bölünme ve tür değiştirme işlemleri.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Şirketler ve Ticaret Hukuku' }}
+  />
+
+  <Content
+    id="uyusmazlik"
+    isReversed
+    tagline="02"
+    title="Uyuşmazlık Çözümü ve Tahkim"
+    items={[
+      {
+        title: 'Ticari ve Hukuk Davaları',
+        description: 'Ticari alacak, sözleşmeye aykırılık, haksız rekabet ve şirketler hukuku kaynaklı davaların takibi.',
+      },
+      {
+        title: 'Arabuluculuk ve Tahkim',
+        description: 'Zorunlu ve ihtiyari arabuluculuk süreçleri ile ulusal ve uluslararası tahkim yargılamalarında temsil.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Uyuşmazlık Çözümü ve Tahkim' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Content
+    id="sozlesmeler"
+    tagline="03"
+    title="Sözleşmeler ve Borçlar Hukuku"
+    items={[
+      {
+        title: 'Ticari Sözleşmelerin Hazırlanması',
+        description: 'Hizmet, tedarik, distribütörlük, bayilik, lisans ve gizlilik sözleşmelerinin Türkçe ve İngilizce hazırlanması.',
+      },
+      {
+        title: 'Risk İncelemesi ve Müzakere',
+        description: 'Sözleşmelerin Türk Borçlar Kanunu ve uluslararası ticaret teamülleri yönünden incelenmesi.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Sözleşmeler Hukuku' }}
+  />
+
+  <Content
+    id="is-hukuku"
+    isReversed
+    tagline="04"
+    title="İş ve Sosyal Güvenlik Hukuku"
+    items={[
+      {
+        title: 'İşyeri Uyum Dokümantasyonu',
+        description: 'İş sözleşmeleri, disiplin yönetmelikleri, gizlilik ve rekabet yasağı taahhütlerinin hazırlanması.',
+      },
+      {
+        title: 'İş Uyuşmazlıkları',
+        description: 'Fesih süreçleri, zorunlu arabuluculuk görüşmeleri ve iş mahkemeleri nezdinde temsil.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'İş ve Sosyal Güvenlik Hukuku' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Content
+    id="kvkk"
+    tagline="05"
+    title="Kişisel Verilerin Korunması (KVKK / GDPR)"
+    items={[
+      {
+        title: 'Uyum Süreçleri ve Envanter',
+        description: '6698 sayılı Kanun kapsamında veri işleme envanteri, aydınlatma metinleri, saklama ve imha politikaları.',
+      },
+      {
+        title: 'Yurt Dışına Veri Aktarımı',
+        description: 'KVKK Madde 9 kapsamında standart sözleşmeler ve sınır ötesi veri aktarım dokümantasyonu.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Kişisel Verilerin Korunması Hukuku' }}
+  />
+
+  <Content
+    id="gayrimenkul"
+    isReversed
+    tagline="06"
+    title="Gayrimenkul ve İnşaat Hukuku"
+    items={[
+      {
+        title: 'Kira ve Taşınmaz İşlemleri',
+        description: 'Ticari kira sözleşmeleri, tapu tescil incelemeleri ve taşınmaz alım-satım süreçleri.',
+      },
+      {
+        title: 'İnşaat ve Eser Sözleşmeleri',
+        description: 'Kat karşılığı inşaat ve yüklenici sözleşmelerinin hazırlanması ve uyuşmazlık takibi.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Gayrimenkul ve İnşaat Hukuku' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Note
+    title="Bilgilendirme:"
+    description="Yukarıdaki başlıklar büronun faaliyet alanlarını tanıtıcı niteliktedir; herhangi bir alanda özel uzmanlık iddiası anlamı taşımaz."
+    icon="tabler:scale"
+  />
+
+  <CallToAction
+    title="İletişim"
+    subtitle="Çalışma alanlarımız hakkında genel bilgi almak veya görüşme talep etmek için iletişim sayfamızı ziyaret edebilirsiniz."
+    actions={[{ text: 'İletişime Geç', href: '/iletisim', variant: 'primary' }]}
+  />
+</PageLayout>

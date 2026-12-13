@@ -1,0 +1,66 @@
+site:
+  name: Karacabey Legal
+  site: 'https://karacabey.av.tr' # Kendi av.tr alan adınızla güncelleyin
+  base: '/'
+  trailingSlash: false
+  googleSiteVerificationId: false
+
+metadata:
+  title:
+    default: 'Karacabey Legal | Avukatlık Bürosu'
+    template: '%s — Karacabey Legal'
+  description: 'Karacabey Legal Avukatlık Bürosu; kurumsal hukuk, sözleşmeler ve uyuşmazlık çözümü alanlarında Türkçe ve İngilizce bilgilendirme ve iletişim platformu.'
+  robots:
+    index: true
+    follow: true
+  openGraph:
+    site_name: Karacabey Legal
+    images:
+      - url: '~/assets/images/default.png'
+        width: 1200
+        height: 628
+    type: website
+
+i18n:
+  language: tr
+  textDirection: ltr
+
+apps:
+  blog:
+    isEnabled: true
+    postsPerPage: 8
+
+    post:
+      isEnabled: true
+      permalink: '/yayinlar/%slug%'
+      robots:
+        index: true
+
+    list:
+      isEnabled: true
+      pathname: 'yayinlar'
+      robots:
+        index: true
+
+    category:
+      isEnabled: true
+      pathname: 'kategori'
+      robots:
+        index: true
+
+    tag:
+      isEnabled: true
+      pathname: 'konu'
+      robots:
+        index: false
+
+    isRelatedPostsEnabled: true
+    relatedPostsCount: 3
+
+analytics:
+  vendors:
+    googleAnalytics:
+      id: null
+
+ui:
+  theme: 'light'
