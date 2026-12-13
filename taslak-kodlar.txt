@@ -1,0 +1,5284 @@
+==> astro.config.ts <==
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { defineConfig, fontProviders } from 'astro/config';
+import { unified } from '@astrojs/markdown-remark';
+import sitemap from '@astrojs/sitemap';
+import tailwindcss from '@tailwindcss/vite';
+import mdx from '@astrojs/mdx';
+import react from '@astrojs/react';
+import keystatic from '@keystatic/astro';
+import partytown from '@astrojs/partytown';
+import icon from 'astro-icon';
+import compress from 'astro-compress';
+import type { AstroIntegration } from 'astro';
+import astrowind from './vendor/integration';
+import { readingTimeRemarkPlugin, responsiveTablesRehypePlugin } from './src/utils/frontmatter';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const hasExternalScripts = false;
+const whenExternalScripts = (items: (() => AstroIntegration) | (() => AstroIntegration)[] = []) =>
+  hasExternalScripts ? (Array.isArray(items) ? items.map((item) => item()) : [items()]) : [];
+
+// Keystatic yerel modda yalnızca geliştirme (astro dev) sırasında etkinleştirilir.
+// Böylece `npm run build` sunucu adaptörü olmadan saf statik frontend çıktısı üretir.
+const isDev = process.argv.includes('dev');
+
+export default defineConfig({
+  output: 'static',
+
+  i18n: {
+    defaultLocale: 'tr',
+    locales: ['tr', 'en'],
+    routing: {
+      prefixDefaultLocale: false,
+    },
+  },
+
+  prefetch: {
+    prefetchAll: true,
+    defaultStrategy: 'viewport',
+  },
+
+  fonts: [
+    {
+      provider: fontProviders.fontsource(),
+      name: 'Inter',
+      cssVariable: '--font-inter',
+      weights: ['300 700'],
+      styles: ['normal'],
+      subsets: ['latin', 'latin-ext'],
+      fallbacks: ['system-ui', 'sans-serif'],
+    },
+    {
+      provider: fontProviders.fontsource(),
+      name: 'Newsreader',
+      cssVariable: '--font-newsreader',
+      weights: ['400 700'],
+      styles: ['normal', 'italic'],
+      subsets: ['latin', 'latin-ext'],
+      fallbacks: ['Georgia', 'serif'],
+    },
+  ],
+
+  integrations: [
+    ...(isDev ? [react(), keystatic()] : []),
+    sitemap({
+      i18n: {
+        defaultLocale: 'tr',
+        locales: {
+          tr: 'tr-TR',
+          en: 'en-US',
+        },
+      },
+      filter: (page) => !page.includes('/keystatic'),
+    }),
+    mdx(),
+    icon({
+      iconDir: 'src/assets/icons',
+      include: {
+        tabler: ['*'],
+      },
+    }),
+    ...whenExternalScripts(() =>
+      partytown({
+        config: { forward: ['dataLayer.push'] },
+      })
+    ),
+    compress({
+      // Tailwind v4 media range sözdizimi (@media (width>=48rem)) için csso kapalı kalmalıdır.
+      CSS: { csso: false, lightningcss: { minify: true } },
+      HTML: {
+        'html-minifier-terser': {
+          removeAttributeQuotes: false,
+        },
+      },
+      Image: false,
+      JavaScript: true,
+      SVG: false,
+      Logger: 1,
+    }),
+    astrowind({
+      config: './src/config.yaml',
+    }),
+  ],
+
+  image: {
+    domains: ['cdn.pixabay.com', 'images.unsplash.com'],
+    responsiveStyles: true,
+  },
+
+  markdown: {
+    processor: unified({
+      remarkPlugins: [readingTimeRemarkPlugin],
+      rehypePlugins: [responsiveTablesRehypePlugin],
+    }),
+    shikiConfig: {
+      themes: { light: 'github-light', dark: 'github-dark' },
+    },
+  },
+
+  vite: {
+    plugins: [tailwindcss()],
+    resolve: {
+      alias: {
+        '~': path.resolve(__dirname, './src'),
+      },
+    },
+  },
+});
+==> keystatic.config.ts <==
+import { config, fields, collection } from '@keystatic/core';
+
+// Ortak şema alanları
+const postSchema = (lang: 'tr' | 'en') => ({
+  title: fields.slug({ name: { label: lang === 'tr' ? 'Başlık' : 'Title' } }),
+
+  // İki dildeki yazıyı birbirine bağlayan ortak kimlik/slug
+  translationKey: fields.text({
+    label: lang === 'tr' ? 'Çeviri Eşleştirme Anahtarı' : 'Translation Key',
+    description:
+      lang === 'tr'
+        ? 'Bu yazının İngilizce versiyonuyla eşleşmesi için ikisine de aynı değeri verin (örn: sirketler-hukuku-rehberi)'
+        : 'Use the exact same key in the Turkish version to link both articles (e.g. sirketler-hukuku-rehberi)',
+  }),
+
+  excerpt: fields.text({ label: lang === 'tr' ? 'Özet' : 'Excerpt / Summary', multiline: true }),
+  category: fields.text({ label: lang === 'tr' ? 'Kategori' : 'Category' }),
+
+  tags: fields.array(fields.text({ label: lang === 'tr' ? 'Etiket' : 'Tag' }), {
+    label: lang === 'tr' ? 'Etiketler' : 'Tags',
+    itemLabel: (props) => props.value,
+  }),
+
+  image: fields.image({
+    label: lang === 'tr' ? 'Kapak Görseli' : 'Cover Image',
+    directory: 'src/assets/images',
+    publicPath: '~/assets/images/',
+  }),
+
+  imageAlt: fields.text({ label: lang === 'tr' ? 'Görsel Alt Metni' : 'Image Alt Text' }),
+  publishDate: fields.datetime({ label: lang === 'tr' ? 'Yayın Tarihi' : 'Publish Date' }),
+  updateDate: fields.text({ label: lang === 'tr' ? 'Güncelleme Tarihi' : 'Update Date' }),
+  author: fields.text({ label: lang === 'tr' ? 'Yazar' : 'Author' }),
+  draft: fields.checkbox({ label: lang === 'tr' ? 'Taslak' : 'Draft', defaultValue: false }),
+
+  body: fields.mdx({ label: lang === 'tr' ? 'İçerik (MDX)' : 'Content (MDX)' }),
+});
+
+export default config({
+  storage: {
+    kind: 'local',
+  },
+  collections: {
+    // İngilizce Yazılar -> src/data/post/en/
+    posts_en: collection({
+      label: 'Legal Articles (EN)',
+      slugField: 'title',
+      path: 'src/data/post/en/*',
+      format: { contentField: 'body' },
+      schema: postSchema('en'),
+    }),
+
+    // Türkçe Yazılar -> src/data/post/tr/
+    posts_tr: collection({
+      label: 'Hukuki Makaleler (TR)',
+      slugField: 'title',
+      path: 'src/data/post/tr/*',
+      format: { contentField: 'body' },
+      schema: postSchema('tr'),
+    }),
+  },
+});
+==> package.json <==
+{
+  "name": "@arthelokyo/astrowind",
+  "version": "1.0.0-beta.66",
+  "description": "AstroWind: A free template using Astro 7 and Tailwind CSS v4. Astro starter theme.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.22.3"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "check": "npm run check:astro && npm run check:eslint && npm run check:prettier",
+    "check:astro": "astro check",
+    "check:eslint": "eslint .",
+    "check:prettier": "prettier --check .",
+    "fix": "npm run fix:eslint && npm run fix:prettier",
+    "fix:eslint": "eslint --fix .",
+    "fix:prettier": "prettier -w ."
+  },
+  "dependencies": {
+    "@astro-community/astro-embed-twitter": "^0.5.11",
+    "@astro-community/astro-embed-vimeo": "^0.3.12",
+    "@astro-community/astro-embed-youtube": "^0.5.10",
+    "@astrojs/react": "^7.1.10",
+    "@astrojs/rss": "^4.0.19",
+    "@astrojs/sitemap": "^3.7.3",
+    "@keystatic/astro": "^6.0.0",
+    "@keystatic/core": "^0.6.10",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "astro": "^7.3.1",
+    "astro-icon": "^1.1.5",
+    "astro-seo": "^1.2.0",
+    "limax": "4.2.3",
+    "lodash.merge": "^4.6.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "unpic": "^4.2.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@astrojs/markdown-remark": "^7.3.0",
+    "@astrojs/mdx": "^8.0.0",
+    "@astrojs/partytown": "^2.1.7",
+    "@eslint/js": "^10.0.1",
+    "@iconify-json/flat-color-icons": "^1.2.3",
+    "@iconify-json/tabler": "^1.2.38",
+    "@tailwindcss/typography": "^0.5.20",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/js-yaml": "^4.0.9",
+    "@types/lodash.merge": "^4.6.9",
+    "@types/mdx": "^2.0.14",
+    "@typescript-eslint/eslint-plugin": "^8.66.0",
+    "@typescript-eslint/parser": "^8.66.0",
+    "astro-compress": "^2.4.3",
+    "astro-eslint-parser": "^3.0.0",
+    "eslint": "^10.8.1",
+    "eslint-plugin-astro": "^3.1.0",
+    "globals": "^17.9.0",
+    "js-yaml": "^4.3.2",
+    "mdast-util-to-string": "^4.0.0",
+    "prettier": "^3.9.6",
+    "prettier-plugin-astro": "^0.14.1",
+    "reading-time": "^1.5.0",
+    "sharp": "^0.35.3",
+    "tailwind-merge": "^3.6.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.66.0"
+  },
+  "overrides": {
+    "yaml": ">=2.8.3",
+    "astro-compress": {
+      "sharp": "^0.35.3",
+      "svgo": "^4.1.0"
+    },
+    "postcss": {
+      "nanoid": "^3.3.18"
+    },
+    "deepmerge-ts": ">=8.0.2",
+    "fast-uri": "^3.1.6"
+  }
+}
+
+==> src/assets/icons/README.md <==
+# Local SVG icons
+
+Drop `.svg` files here and use them as `<Icon name="file-name" />` (`astro-icon`, `iconDir` in `astro.config.ts`).
+The directory must exist, otherwise astro-icon warns on every build.
+
+==> src/assets/styles/shadcn.css <==
+/*
+ * shadcn/ui-compatible design tokens.
+ *
+ * shadcn/ui components (and libraries that follow its convention) style
+ * themselves with semantic CSS variables such as `--background`,
+ * `--foreground`, `--card`, `--border` or `--ring`, exposed to Tailwind as
+ * `bg-background`, `text-foreground`, `border-border`, `ring-ring`, etc.
+ *
+ * This file derives those variables from AstroWind's own `--aw-*` tokens
+ * (see `src/components/CustomStyles.astro`), so re-theming AstroWind also
+ * re-themes any shadcn-style component you drop in. Dark mode works through
+ * the same `.dark` class AstroWind already toggles.
+ *
+ * Three names collide with existing AstroWind tokens and keep AstroWind's
+ * meaning: `primary`, `secondary` and `accent` are brand colours here (in
+ * shadcn `secondary`/`accent` are subtle surfaces), and `muted` is a text
+ * colour (`text-muted`) rather than a surface. Their `-foreground` pairs are
+ * provided so `bg-primary text-primary-foreground` and friends work.
+ */
+
+:root,
+.dark {
+  --background: var(--aw-color-bg-page);
+  --foreground: var(--aw-color-text-default);
+
+  --card: var(--aw-color-bg-page);
+  --card-foreground: var(--aw-color-text-default);
+  --popover: var(--aw-color-bg-page);
+  --popover-foreground: var(--aw-color-text-default);
+
+  --primary: var(--aw-color-primary);
+  --primary-foreground: #fff;
+  --secondary: var(--aw-color-secondary);
+  --secondary-foreground: #fff;
+  --accent: var(--aw-color-accent);
+  --accent-foreground: #fff;
+
+  --muted: color-mix(in oklab, var(--aw-color-text-default) 6%, var(--aw-color-bg-page));
+  --muted-foreground: var(--aw-color-text-muted);
+
+  --destructive: oklch(57.7% 0.245 27.325);
+  --destructive-foreground: #fff;
+
+  --border: color-mix(in oklab, var(--aw-color-text-default) 15%, var(--aw-color-bg-page));
+  --input: color-mix(in oklab, var(--aw-color-text-default) 15%, var(--aw-color-bg-page));
+  --ring: var(--aw-color-primary);
+
+  --radius: 0.625rem;
+
+  --chart-1: var(--aw-color-primary);
+  --chart-2: var(--aw-color-accent);
+  --chart-3: var(--aw-color-secondary);
+  --chart-4: color-mix(in oklab, var(--aw-color-primary) 55%, var(--aw-color-bg-page));
+  --chart-5: color-mix(in oklab, var(--aw-color-accent) 55%, var(--aw-color-bg-page));
+
+  --sidebar: var(--aw-color-bg-page);
+  --sidebar-foreground: var(--aw-color-text-default);
+  --sidebar-primary: var(--aw-color-primary);
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: color-mix(in oklab, var(--aw-color-text-default) 6%, var(--aw-color-bg-page));
+  --sidebar-accent-foreground: var(--aw-color-text-default);
+  --sidebar-border: color-mix(in oklab, var(--aw-color-text-default) 15%, var(--aw-color-bg-page));
+  --sidebar-ring: var(--aw-color-primary);
+}
+
+/*
+ * Expose the variables as Tailwind theme tokens. `primary`, `secondary`,
+ * `accent` and `muted` are intentionally omitted: AstroWind already defines
+ * them in `tailwind.css`.
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/*
+ * shadcn's `--radius` scale is NOT mapped onto Tailwind's `rounded-*` scale on
+ * purpose: doing so would change the radius of every existing AstroWind
+ * component. `--radius` is still defined above for components that read it
+ * directly.
+ */
+
+==> src/assets/styles/tailwind.css <==
+@import 'tailwindcss';
+
+@plugin "@tailwindcss/typography";
+
+/* shadcn/ui-compatible tokens derived from the --aw-* variables. */
+@import './shadcn.css';
+
+@variant dark (&:where(.dark, .dark *));
+
+@custom-variant intersect (&:not([no-intersect]));
+
+@theme {
+  --color-primary: var(--aw-color-primary);
+  --color-secondary: var(--aw-color-secondary);
+  --color-accent: var(--aw-color-accent);
+  --color-heading: var(--aw-color-text-heading);
+  --color-default: var(--aw-color-text-default);
+  --color-muted: var(--aw-color-text-muted);
+  --color-link: var(--aw-color-link, var(--aw-color-primary));
+
+  --font-sans:
+    var(--aw-font-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: var(--aw-font-serif, ui-serif), ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+  --font-heading: var(--aw-font-heading, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
+
+  --animate-fade: fadeInUp 0.5s both;
+
+  @keyframes fadeInUp {
+    0% {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@utility bg-page {
+  background-color: var(--aw-color-bg-page);
+}
+
+@utility bg-dark {
+  background-color: var(--aw-color-bg-page-dark);
+}
+
+@utility text-page {
+  color: var(--aw-color-text-default);
+}
+
+@utility text-muted {
+  color: var(--aw-color-text-muted);
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center rounded-full border-gray-400 border bg-transparent font-medium text-center text-base text-page leading-snug transition py-3.5 px-6 md:px-8 ease-in duration-200 focus:ring-blue-500 focus:ring-offset-blue-200 focus:ring-2 focus:ring-offset-2 hover:bg-gray-100 hover:border-gray-600 dark:text-slate-300 dark:border-slate-500 dark:hover:bg-slate-800 dark:hover:border-slate-800 cursor-pointer;
+}
+
+@utility btn-primary {
+  @apply btn font-semibold bg-primary text-white border-primary hover:bg-secondary hover:border-secondary hover:text-white dark:text-white dark:bg-primary dark:border-primary dark:hover:border-secondary dark:hover:bg-secondary;
+}
+
+@utility btn-secondary {
+  @apply btn;
+}
+
+@utility btn-tertiary {
+  @apply btn border-none shadow-none text-muted hover:text-gray-900 dark:text-gray-400 dark:hover:text-white;
+}
+
+/* Sticky header: solid page background on phones, translucent page background with blur on desktop. */
+#header.scroll > div:first-child {
+  @apply bg-page lg:backdrop-blur-md;
+  box-shadow: 0 0.375rem 1.5rem 0 rgb(140 152 164 / 13%);
+}
+@media (width >= 64rem) {
+  #header.scroll > div:first-child {
+    background-color: color-mix(in srgb, var(--aw-color-bg-page) 90%, transparent);
+  }
+}
+.dark #header.scroll > div:first-child,
+#header.scroll.dark > div:first-child {
+  @apply border-b border-gray-500/20;
+  box-shadow: none;
+}
+
+#header.expanded nav {
+  position: fixed;
+  top: 70px;
+  left: 0;
+  right: 0;
+  bottom: 70px !important;
+  padding: 0 5px;
+}
+
+.dropdown:focus .dropdown-menu,
+.dropdown:focus-within .dropdown-menu,
+.dropdown:hover .dropdown-menu {
+  display: block;
+}
+
+[astro-icon].icon-light > * {
+  stroke-width: 1.2;
+}
+
+[astro-icon].icon-bold > * {
+  stroke-width: 2.4;
+}
+
+[data-aw-toggle-menu] path {
+  @apply transition;
+}
+[data-aw-toggle-menu].expanded g > path:first-child {
+  @apply -rotate-45 translate-y-[15px] translate-x-[-3px];
+}
+[data-aw-toggle-menu].expanded g > path:last-child {
+  @apply rotate-45 translate-y-[-8px] translate-x-[14px];
+}
+
+/* Current page in the header navigation (set server-side in Header.astro and
+   kept in sync on client-side navigations). Override --aw-color-link in
+   CustomStyles.astro to change the colour. */
+#header nav .aw-link-active {
+  @apply text-link;
+}
+
+.dd *:first-child {
+  margin-top: 0;
+}
+
+/* Blog prose: inline code without the typography plugin's backticks, and
+   code blocks that follow the light/dark theme (Shiki dual themes). */
+.prose :where(code):not(:where(pre *)) {
+  background-color: color-mix(in oklab, var(--aw-color-text-default) 8%, transparent);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  font-weight: 500;
+}
+.prose :where(code):not(:where(pre *))::before,
+.prose :where(code):not(:where(pre *))::after {
+  content: none;
+}
+.prose :where(pre.astro-code) {
+  border: 1px solid color-mix(in oklab, var(--aw-color-text-default) 12%, transparent);
+}
+.dark .astro-code,
+.dark .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+}
+
+/* Hukuki metin ve makalelerde başlık ağırlığı ve okunabilirlik iyileştirmesi */
+h1, h2, h3 {
+  font-family: var(--aw-font-heading);
+  letter-spacing: -0.015em;
+}
+
+==> src/components/CustomStyles.astro <==
+---
+---
+
+<style is:inline>
+  :root {
+    --aw-font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --aw-font-serif: var(--font-newsreader), Georgia, 'Times New Roman', serif;
+    --aw-font-heading: var(--font-newsreader), Georgia, 'Times New Roman', serif;
+
+    --aw-color-primary: rgb(16 35 63);      /* Derin Lacivert (#10233F) */
+    --aw-color-secondary: rgb(30 58 95);    /* Orta Lacivert (#1E3A5F) */
+    --aw-color-accent: rgb(138 106 62);     /* Mat Bronz (#8A6A3E) */
+    --aw-color-link: rgb(16 35 63);
+
+    --aw-color-text-heading: rgb(15 23 42);
+    --aw-color-text-default: rgb(30 41 59);
+    --aw-color-text-muted: rgb(71 85 105 / 92%);
+    --aw-color-bg-page: rgb(250 249 246);   /* Sıcak Fildişi (#FAF9F6) */
+
+    --aw-color-bg-page-dark: rgb(11 18 32);
+
+    ::selection {
+      background-color: rgba(138, 106, 62, 0.2);
+      color: rgb(15 23 42);
+    }
+  }
+
+  .dark {
+    --aw-font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --aw-font-serif: var(--font-newsreader), Georgia, 'Times New Roman', serif;
+    --aw-font-heading: var(--font-newsreader), Georgia, 'Times New Roman', serif;
+
+    --aw-color-primary: rgb(206 177 128);   /* Şampanya Bronz (#CEB180) */
+    --aw-color-secondary: rgb(148 163 184);
+    --aw-color-accent: rgb(206 177 128);
+    --aw-color-link: rgb(206 177 128);
+
+    --aw-color-text-heading: rgb(248 250 252);
+    --aw-color-text-default: rgb(226 232 240);
+    --aw-color-text-muted: rgb(148 163 184 / 90%);
+    --aw-color-bg-page: rgb(11 18 32);      /* Gece Arduvazı (#0B1220) */
+
+    ::selection {
+      background-color: rgba(206, 177, 128, 0.28);
+      color: rgb(255 255 255);
+    }
+  }
+</style>
+==> src/components/Favicons.astro <==
+---
+import favIcon from '~/assets/favicons/favicon.ico';
+import favIconSvg from '~/assets/favicons/favicon.svg';
+import appleTouchIcon from '~/assets/favicons/apple-touch-icon.png';
+---
+
+<link rel="shortcut icon" href={favIcon} />
+<link rel="icon" type="image/svg+xml" href={favIconSvg.src} />
+<link rel="mask-icon" href={favIconSvg.src} color="#8D46E7" />
+<link rel="apple-touch-icon" sizes="180x180" href={appleTouchIcon.src} />
+
+==> src/components/Logo.astro <==
+---
+---
+
+<span class="inline-flex items-center gap-2.5 self-center whitespace-nowrap select-none">
+  <span
+    class="inline-flex h-8 w-8 items-center justify-center border border-primary/80 dark:border-primary/70 text-primary font-heading text-base font-semibold tracking-tight"
+    aria-hidden="true"
+  >
+    KL
+  </span>
+  <span class="flex flex-col leading-none">
+    <span class="font-heading text-lg md:text-xl font-semibold tracking-wide text-heading">
+      KARACABEY
+    </span>
+    <span class="text-[0.625rem] font-sans font-medium tracking-[0.26em] text-accent uppercase mt-0.5">
+      LEGAL
+    </span>
+  </span>
+</span>
+==> src/components/blog/Grid.astro <==
+---
+import Item from '~/components/blog/GridItem.astro';
+import type { Post } from '~/types';
+
+export interface Props {
+  posts: Array<Post>;
+}
+
+const { posts } = Astro.props;
+---
+
+<div class="grid gap-6 row-gap-5 md:grid-cols-2 lg:grid-cols-4 -mb-6">
+  {posts.map((post) => <Item post={post} />)}
+</div>
+
+==> src/components/blog/GridItem.astro <==
+---
+import { APP_BLOG } from 'astrowind:config';
+import type { Post } from '~/types';
+
+import Image from '~/components/common/Image.astro';
+
+import { findImage } from '~/utils/images';
+import { getPermalink } from '~/utils/permalinks';
+
+export interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const image = await findImage(post.image);
+
+const link = APP_BLOG?.post?.isEnabled ? getPermalink(post.permalink, 'post') : '';
+---
+
+<article
+  class="mb-6 transition intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade"
+>
+  <div class="relative md:h-64 bg-gray-400 dark:bg-slate-700 rounded shadow-lg mb-6">
+    {
+      image &&
+        (link ? (
+          <a href={link}>
+            <Image
+              src={image}
+              class="w-full md:h-full object-cover rounded shadow-lg bg-gray-400 dark:bg-slate-700"
+              widths={[400, 900]}
+              width={900}
+              height={506}
+              sizes="(max-width: 900px) 400px, 900px"
+              alt={post.title}
+              format="webp"
+              loading="lazy"
+              decoding="async"
+            />
+          </a>
+        ) : (
+          <Image
+            src={image}
+            class="w-full md:h-full object-cover rounded shadow-lg bg-gray-400 dark:bg-slate-700"
+            widths={[400, 900]}
+            width={900}
+            height={506}
+            sizes="(max-width: 900px) 400px, 900px"
+            alt={post.title}
+            format="webp"
+            loading="lazy"
+            decoding="async"
+          />
+        ))
+    }
+  </div>
+
+  <h3 class="text-xl sm:text-2xl font-bold leading-tight mb-2 font-heading dark:text-slate-300">
+    {
+      link ? (
+        <a class="inline-block hover:text-primary dark:hover:text-blue-700 transition ease-in duration-200" href={link}>
+          {post.title}
+        </a>
+      ) : (
+        post.title
+      )
+    }
+  </h3>
+
+  <p class="text-muted dark:text-slate-400 text-lg">{post.excerpt}</p>
+</article>
+
+==> src/components/blog/Headline.astro <==
+---
+const { title = await Astro.slots.render('default'), subtitle = await Astro.slots.render('subtitle') } = Astro.props;
+---
+
+<header class="mb-8 md:mb-16 text-center max-w-3xl mx-auto">
+  <h1 class="text-4xl md:text-5xl font-bold leading-tighter tracking-tighter font-heading" set:html={title} />
+  {
+    subtitle && (
+      <div class="mt-2 md:mt-3 mx-auto text-xl text-gray-500 dark:text-slate-400 font-medium" set:html={subtitle} />
+    )
+  }
+</header>
+
+==> src/components/blog/List.astro <==
+---
+import Item from '~/components/blog/ListItem.astro';
+import type { Post } from '~/types';
+
+export interface Props {
+  posts: Array<Post>;
+}
+
+const { posts } = Astro.props;
+---
+
+<ul>
+  {
+    posts.map((post) => (
+      <li class="mb-12 md:mb-20">
+        <Item post={post} />
+      </li>
+    ))
+  }
+</ul>
+
+==> src/components/blog/ListItem.astro <==
+---
+import type { ImageMetadata } from 'astro';
+import { Icon } from 'astro-icon/components';
+import Image from '~/components/common/Image.astro';
+import PostTags from '~/components/blog/Tags.astro';
+
+import { APP_BLOG } from 'astrowind:config';
+import type { Post } from '~/types';
+
+import { getPermalink } from '~/utils/permalinks';
+import { findImage } from '~/utils/images';
+import { getFormattedDate } from '~/utils/utils';
+
+export interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const image = (await findImage(post.image)) as ImageMetadata | undefined;
+
+const link = APP_BLOG?.post?.isEnabled ? getPermalink(post.permalink, 'post') : '';
+---
+
+<article
+  class={`max-w-md mx-auto md:max-w-none grid gap-6 md:gap-8 intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade ${image ? 'md:grid-cols-2' : ''}`}
+>
+  {
+    image &&
+      (link ? (
+        <a class="relative block group" href={link}>
+          <div class="relative h-0 pb-[56.25%] md:pb-[75%] md:h-72 lg:pb-[56.25%] overflow-hidden bg-gray-400 dark:bg-slate-700 rounded shadow-lg">
+            {image && (
+              <Image
+                src={image}
+                class="absolute inset-0 object-cover w-full h-full mb-6 rounded shadow-lg bg-gray-400 dark:bg-slate-700"
+                widths={[400, 900]}
+                width={900}
+                height={506}
+                sizes="(max-width: 900px) 400px, 900px"
+                alt={post.title}
+                format="webp"
+                loading="lazy"
+                decoding="async"
+              />
+            )}
+          </div>
+        </a>
+      ) : (
+        <div class="relative h-0 pb-[56.25%] md:pb-[75%] md:h-72 lg:pb-[56.25%] overflow-hidden bg-gray-400 dark:bg-slate-700 rounded shadow-lg">
+          {image && (
+            <Image
+              src={image}
+              class="absolute inset-0 object-cover w-full h-full mb-6 rounded shadow-lg bg-gray-400 dark:bg-slate-700"
+              widths={[400, 900]}
+              width={900}
+              height={506}
+              sizes="(max-width: 900px) 400px, 900px"
+              alt={post.title}
+              format="webp"
+              loading="lazy"
+              decoding="async"
+            />
+          )}
+        </div>
+      ))
+  }
+  <div class="mt-2">
+    <header>
+      <div class="mb-1">
+        <span class="text-sm">
+          <Icon name="tabler:clock" class="w-3.5 h-3.5 inline-block -mt-0.5 dark:text-gray-400" />
+          <time datetime={post.publishDate.toISOString()} class="inline-block"
+            >{getFormattedDate(post.publishDate)}</time
+          >
+          {
+            post.author && (
+              <>
+                {' '}
+                · <Icon name="tabler:user" class="w-3.5 h-3.5 inline-block -mt-0.5 dark:text-gray-400" />
+                <span>{post.author.replaceAll('-', ' ')}</span>
+              </>
+            )
+          }
+          {
+            post.category && (
+              <>
+                {' '}
+                ·{' '}
+                <a class="hover:underline" href={getPermalink(post.category.slug, 'category')}>
+                  {post.category.title}
+                </a>
+              </>
+            )
+          }
+        </span>
+      </div>
+      <h2 class="text-xl sm:text-2xl font-bold leading-tight mb-2 font-heading dark:text-slate-300">
+        {
+          link ? (
+            <a
+              class="inline-block hover:text-primary dark:hover:text-blue-700 transition ease-in duration-200"
+              href={link}
+            >
+              {post.title}
+            </a>
+          ) : (
+            post.title
+          )
+        }
+      </h2>
+    </header>
+
+    {post.excerpt && <p class="flex-grow text-muted dark:text-slate-400 text-lg">{post.excerpt}</p>}
+    {
+      post.tags && Array.isArray(post.tags) ? (
+        <footer class="mt-5">
+          <PostTags tags={post.tags} />
+        </footer>
+      ) : (
+        <Fragment />
+      )
+    }
+  </div>
+</article>
+
+==> src/components/blog/Pagination.astro <==
+---
+import { Icon } from 'astro-icon/components';
+import Button from '~/components/ui/Button.astro';
+
+export interface Props {
+  prevUrl?: string;
+  nextUrl?: string;
+  prevText?: string;
+  nextText?: string;
+}
+
+// `prevUrl`/`nextUrl` come from Astro's `page.url` and already include `base`
+// and honour `trailingSlash`, so they must not go through `getPermalink()`
+// (that would prefix `base` a second time, see #629).
+const { prevUrl, nextUrl, prevText = 'Newer posts', nextText = 'Older posts' } = Astro.props;
+---
+
+{
+  (prevUrl || nextUrl) && (
+    <div class="container flex">
+      <div class="flex flex-row mx-auto container justify-between">
+        <Button variant="tertiary" class={`md:px-3 px-3 mr-2 ${!prevUrl ? 'invisible' : ''}`} href={prevUrl}>
+          <Icon name="tabler:chevron-left" class="w-6 h-6" />
+          <p class="ml-2">{prevText}</p>
+        </Button>
+
+        <Button variant="tertiary" class={`md:px-3 px-3 ${!nextUrl ? 'invisible' : ''}`} href={nextUrl}>
+          <span class="mr-2">{nextText}</span>
+          <Icon name="tabler:chevron-right" class="w-6 h-6" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+==> src/components/blog/RelatedPosts.astro <==
+---
+import { APP_BLOG } from 'astrowind:config';
+
+import { getRelatedPosts } from '~/utils/blog';
+import BlogHighlightedPosts from '~/components/widgets/BlogHighlightedPosts.astro';
+import type { Post } from '~/types';
+import { getBlogPermalink } from '~/utils/permalinks';
+
+export interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+
+const relatedPosts = post.tags ? await getRelatedPosts(post, 4) : [];
+---
+
+{
+  APP_BLOG.isRelatedPostsEnabled ? (
+    <BlogHighlightedPosts
+      classes={{
+        container:
+          'pt-0 lg:pt-0 md:pt-0 intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade',
+      }}
+      title="Related Posts"
+      linkText="View All Posts"
+      linkUrl={getBlogPermalink()}
+      postIds={relatedPosts.map((post) => post.id)}
+    />
+  ) : null
+}
+
+==> src/components/blog/SinglePost.astro <==
+---
+import { Icon } from 'astro-icon/components';
+
+import Image from '~/components/common/Image.astro';
+import PostTags from '~/components/blog/Tags.astro';
+import SocialShare from '~/components/common/SocialShare.astro';
+
+import { getPermalink } from '~/utils/permalinks';
+import { getFormattedDate } from '~/utils/utils';
+
+import type { Post } from '~/types';
+
+export interface Props {
+  post: Post;
+  url: string | URL;
+}
+
+const { post, url } = Astro.props;
+---
+
+<section class="py-8 sm:py-16 lg:py-20 mx-auto">
+  <article>
+    <header class="intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade">
+      <div class="flex justify-between flex-col sm:flex-row max-w-3xl mx-auto mt-0 mb-2 px-4 sm:px-6 sm:items-center">
+        <p>
+          <Icon name="tabler:clock" class="w-4 h-4 inline-block -mt-0.5 dark:text-gray-400" />
+          <time datetime={post.publishDate.toISOString()} class="inline-block"
+            >{getFormattedDate(post.publishDate)}</time
+          >
+          {
+            post.updateDate && post.updateDate.getTime() !== post.publishDate.getTime() && (
+              <>
+                {' '}
+                ·{' '}
+                <span class="inline-block">
+                  Updated <time datetime={post.updateDate.toISOString()}>{getFormattedDate(post.updateDate)}</time>
+                </span>
+              </>
+            )
+          }
+          {
+            post.author && (
+              <>
+                {' '}
+                · <Icon name="tabler:user" class="w-4 h-4 inline-block -mt-0.5 dark:text-gray-400" />
+                <span class="inline-block">{post.author}</span>
+              </>
+            )
+          }
+          {
+            post.category && (
+              <>
+                {' '}
+                ·{' '}
+                <a class="hover:underline inline-block" href={getPermalink(post.category.slug, 'category')}>
+                  {post.category.title}
+                </a>
+              </>
+            )
+          }
+          {
+            post.readingTime && (
+              <>
+                &nbsp;· <span>{post.readingTime}</span> min read
+              </>
+            )
+          }
+        </p>
+      </div>
+
+      <h1
+        class="px-4 sm:px-6 max-w-3xl mx-auto text-4xl md:text-5xl font-bold leading-tighter tracking-tighter font-heading"
+      >
+        {post.title}
+      </h1>
+      <p
+        class="max-w-3xl mx-auto mt-4 mb-8 px-4 sm:px-6 text-xl md:text-2xl text-muted dark:text-slate-400 text-pretty"
+      >
+        {post.excerpt}
+      </p>
+
+      {
+        post.image ? (
+          <Image
+            src={post.image}
+            class="max-w-full lg:max-w-[900px] mx-auto mb-6 sm:rounded-md bg-gray-400 dark:bg-slate-700"
+            widths={[400, 900]}
+            sizes="(max-width: 900px) 400px, 900px"
+            alt={post.imageAlt || ''}
+            width={900}
+            height={506}
+            format="webp"
+            loading="eager"
+            decoding="async"
+          />
+        ) : (
+          <div class="max-w-3xl mx-auto px-4 sm:px-6">
+            <div class="border-t dark:border-slate-700" />
+          </div>
+        )
+      }
+    </header>
+    <div
+      class="mx-auto px-6 sm:px-6 max-w-3xl prose lg:prose-xl dark:prose-invert dark:prose-headings:text-slate-300 prose-headings:font-heading prose-headings:leading-tighter prose-headings:tracking-tighter prose-headings:font-bold prose-a:text-primary dark:prose-a:text-blue-400 prose-img:rounded-md prose-img:shadow-lg mt-8 prose-headings:scroll-mt-[80px] prose-li:my-0"
+    >
+      <slot />
+    </div>
+    <div class="mx-auto px-6 sm:px-6 max-w-3xl mt-8 flex justify-between flex-col sm:flex-row">
+      <PostTags tags={post.tags} class="mr-5 rtl:mr-0 rtl:ml-5" />
+      <SocialShare url={url} text={post.title} class="mt-5 sm:mt-1 align-middle text-gray-500 dark:text-slate-600" />
+    </div>
+  </article>
+</section>
+
+==> src/components/blog/Tags.astro <==
+---
+import { getPermalink } from '~/utils/permalinks';
+
+import { APP_BLOG } from 'astrowind:config';
+import type { Post } from '~/types';
+
+export interface Props {
+  tags: Post['tags'];
+  class?: string;
+  title?: string | undefined;
+  isCategory?: boolean;
+}
+
+const { tags, class: className = 'text-sm', title = undefined, isCategory = false } = Astro.props;
+---
+
+{
+  tags && Array.isArray(tags) && (
+    <>
+      {title !== undefined && (
+        <span class="align-super font-normal underline underline-offset-4 decoration-2 dark:text-slate-400">
+          {title}
+        </span>
+      )}
+      <ul class={className}>
+        {tags.map((tag) => (
+          <li class="bg-gray-100 dark:bg-slate-700 inline-block mr-2 rtl:mr-0 rtl:ml-2 mb-2 py-0.5 px-2 lowercase font-medium">
+            {!APP_BLOG?.tag?.isEnabled ? (
+              tag.title
+            ) : (
+              <a
+                href={getPermalink(tag.slug, isCategory ? 'category' : 'tag')}
+                class="text-muted dark:text-slate-300 hover:text-primary dark:hover:text-gray-200"
+              >
+                {tag.title}
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+==> src/components/blog/ToBlogLink.astro <==
+---
+import { Icon } from 'astro-icon/components';
+import Button from '~/components/ui/Button.astro';
+import { ROUTE_PAIRS, getLangFromUrl, type Lang } from '~/i18n/routes';
+import { getUiText } from '~/i18n/ui';
+
+export interface Props {
+  lang?: Lang;
+}
+
+const lang = Astro.props.lang ?? getLangFromUrl(Astro.url);
+const ui = getUiText(lang);
+const href = ROUTE_PAIRS.publications[lang];
+---
+
+<div class="mx-auto px-6 sm:px-6 max-w-3xl pt-8 md:pt-4 pb-12 md:pb-20">
+  <Button variant="tertiary" class="px-3 md:px-3" href={href}>
+    <Icon name="tabler:chevron-left" class="w-5 h-5 mr-1 -ml-1.5 rtl:-mr-1.5 rtl:ml-1" />
+    {ui.backToPublications}
+  </Button>
+</div>
+==> src/components/common/Analytics.astro <==
+---
+import { ANALYTICS } from 'astrowind:config';
+
+const id = ANALYTICS?.vendors?.googleAnalytics?.id ? String(ANALYTICS.vendors.googleAnalytics.id) : '';
+const partytown = !!ANALYTICS?.vendors?.googleAnalytics?.partytown;
+const scriptType = partytown ? 'text/partytown' : undefined;
+---
+
+{id && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${id}`} type={scriptType} />}
+
+<script is:inline id="ga-init" data-id={id} type={id ? scriptType : undefined}>
+  if (document.getElementById('ga-init').dataset.id) {
+    var d = document.getElementById('ga-init').dataset.id;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () {
+      dataLayer.push(arguments);
+    };
+    window.gtag('js', new Date());
+    window.gtag('config', d);
+  }
+</script>
+
+==> src/components/common/ApplyColorMode.astro <==
+---
+import { UI } from 'astrowind:config';
+---
+
+<script is:inline define:vars={{ defaultTheme: UI.theme || 'system' }}>
+  // Single source of truth for *applying* the color theme.
+  //
+  // This runs inline in the <head> so the `.dark` class is set before first
+  // paint (anti-FOUC — it must not be deferred/bundled). It also registers an
+  // `astro:after-swap` listener so the theme is re-applied on client-side
+  // navigations with <ClientRouter />. Toggling the theme is owned by the
+  // <aw-theme-toggle> custom element (see ToggleTheme.astro).
+  function applyTheme(theme) {
+    document.documentElement.classList[theme === 'dark' ? 'add' : 'remove']('dark');
+  }
+
+  function resolveTheme() {
+    if ((defaultTheme && defaultTheme.endsWith(':only')) || (!localStorage.theme && defaultTheme !== 'system')) {
+      return defaultTheme.replace(':only', '');
+    }
+    if (
+      localStorage.theme === 'dark' ||
+      (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    ) {
+      return 'dark';
+    }
+    return 'light';
+  }
+
+  applyTheme(resolveTheme());
+
+  // `document` persists across view transitions, so this listener (registered
+  // once on first load) keeps re-applying the theme on every navigation.
+  document.addEventListener('astro:after-swap', () => applyTheme(resolveTheme()));
+</script>
+
+==> src/components/common/Breadcrumbs.astro <==
+---
+import { Icon } from 'astro-icon/components';
+import { getCanonical } from '~/utils/permalinks';
+
+// Breadcrumb trail with matching BreadcrumbList structured data. The last
+// item is the current page, rendered without a link; with `hideCurrent` it is
+// kept for assistive technology and the JSON-LD but not shown, so a post's
+// trail reads Home › Blog › Category without repeating the title.
+
+export interface Props {
+  /** `icon` replaces the visible text (the text stays for screen readers and structured data). */
+  items: Array<{ text: string; href?: string; icon?: string }>;
+  /** Render inside a band under the header, aligned with the header's container and logo. */
+  bar?: boolean;
+  /** Keep the current page out of sight (it stays for assistive technology and the JSON-LD). */
+  hideCurrent?: boolean;
+  class?: string;
+}
+
+const { items, bar = false, hideCurrent = false, class: className = '' } = Astro.props;
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map(({ text, href }, index) => ({
+    '@type': 'ListItem',
+    position: index + 1,
+    name: text,
+    ...(href ? { item: String(getCanonical(href)) } : {}),
+  })),
+};
+---
+
+<nav
+  aria-label="Breadcrumb"
+  class:list={[
+    'text-sm text-muted',
+    bar ? 'max-w-7xl mx-auto w-full px-3 lg:px-6 pt-4 [&>ol]:ml-2 rtl:[&>ol]:ml-0 rtl:[&>ol]:mr-2' : '',
+    className,
+  ]}
+>
+  <ol class="flex flex-wrap items-center gap-1 list-none">
+    {
+      items.map(({ text, href, icon }, index) => (
+        <li class="flex min-w-0 items-center gap-1">
+          {index > 0 && !(hideCurrent && index === items.length - 1) && (
+            <Icon name="tabler:chevron-right" class="h-3.5 w-3.5 shrink-0 opacity-60 rtl:rotate-180" />
+          )}
+          {href && index < items.length - 1 ? (
+            <a
+              href={href}
+              class="inline-flex items-center hover:text-primary hover:underline"
+              aria-label={icon ? text : undefined}
+            >
+              {icon ? <Icon name={icon} class="h-4 w-4" /> : text}
+            </a>
+          ) : (
+            <span aria-current="page" class:list={hideCurrent ? 'sr-only' : 'text-default'}>
+              {text}
+            </span>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</nav>
+
+<script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
+
+==> src/components/common/CommonMeta.astro <==
+---
+import { getAsset } from '~/utils/permalinks';
+---
+
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<link rel="sitemap" href={getAsset('/sitemap-index.xml')} />
+
+==> src/components/common/Image.astro <==
+---
+/**
+ * AstroWind <Image /> wrapper.
+ *
+ * Behaviour:
+ *   • Detectable CDN URL (Unsplash, Cloudinary, Imgix…) → rewritten with
+ *     CDN-side parameters via `transformUrl` from `unpic` and emitted as a
+ *     plain <img> served straight from the source. No download, no Sharp.
+ *   • Local image (ESM import or `~/assets/...` path) → delegated to Astro's
+ *     native <Image /> from `astro:assets`, which optimizes through Sharp and
+ *     emits responsive `srcset` + styles for the chosen `layout` (enabled by
+ *     `image.responsiveStyles` in astro.config.ts).
+ *
+ * Layout modes (native Astro values, plus `cover`):
+ *   • `constrained` (default) — scales down to fit, never above intrinsic size.
+ *   • `full-width` — spans the container width, maintaining aspect ratio.
+ *   • `fixed` — exact pixel dimensions, no scaling.
+ *   • `cover` — fills the parent and crops with object-fit (overlays).
+ *   • `none` — no layout styles; control sizing via classes.
+ *
+ * Accessibility:
+ *   `alt` is required. Pass `alt=""` explicitly for purely decorative images.
+ */
+import { Image as AstroImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { HTMLAttributes } from 'astro/types';
+import { transformUrl, parseUrl } from 'unpic';
+import { findImage } from '~/utils/images';
+
+type Layout = 'constrained' | 'full-width' | 'fixed' | 'cover' | 'none';
+type Format = 'avif' | 'jpeg' | 'jpg' | 'png' | 'webp';
+
+interface Props extends Omit<HTMLAttributes<'img'>, 'src' | 'width' | 'height'> {
+  src?: string | ImageMetadata | null;
+  width?: number | string;
+  height?: number | string;
+  widths?: number[];
+  format?: Format;
+  layout?: Layout;
+}
+
+const { src, alt, width, height, widths, format, layout = 'constrained', ...rest } = Astro.props;
+
+// --- Accessibility ---------------------------------------------------------
+if (alt === undefined || alt === null) {
+  throw new Error(
+    `Image: missing required \`alt\` prop (src=${String(src)}). ` + `Pass alt="" explicitly for decorative images.`
+  );
+}
+
+// --- Prop coercion (tolerate stringified numbers) --------------------------
+const toNumber = (v: number | string | undefined): number | undefined =>
+  typeof v === 'string' ? (Number.isFinite(Number(v)) ? Number(v) : undefined) : v;
+let w = toNumber(width);
+let h = toNumber(height);
+
+// --- Defaults --------------------------------------------------------------
+rest.loading ??= 'lazy';
+rest.decoding ??= 'async';
+
+// --- Resolve src (handles `~/assets/...` paths) ----------------------------
+const resolved = await findImage(src);
+
+const isCdnUrl =
+  typeof resolved === 'string' &&
+  (resolved.startsWith('http://') || resolved.startsWith('https://')) &&
+  parseUrl(resolved) !== undefined;
+
+// Infer missing dimension(s) from ESM-imported ImageMetadata. If only one of
+// width/height is provided, derive the other from the source aspect ratio.
+if (resolved && typeof resolved === 'object' && 'width' in resolved && 'height' in resolved) {
+  const { width: srcW, height: srcH } = resolved;
+  if (!w && !h) {
+    w = srcW;
+    h = srcH;
+  } else if (w && !h) {
+    h = Math.round((w * srcH) / srcW);
+  } else if (h && !w) {
+    w = Math.round((h * srcW) / srcH);
+  }
+}
+
+const aspectRatio = w && h ? w / h : undefined;
+
+// --- Local images: native <Image layout> ----------------------------------
+// `cover` has no native layout equivalent; render it as `none` plus an
+// object-fit style (the usage's own classes usually cover this too).
+const nativeLayout = layout === 'cover' ? 'none' : layout;
+const localStyle =
+  [layout === 'cover' ? 'object-fit:cover;width:100%;height:100%' : undefined, rest.style].filter(Boolean).join(';') ||
+  undefined;
+
+// --- CDN images: emit an equivalent minimal style --------------------------
+// The native <Image /> emits responsive styles for its layout, but the raw
+// CDN <img> does not, so we mirror the layout intent with a small style.
+const cdnLayoutStyle = (): string => {
+  const decls: string[] = [];
+  switch (layout) {
+    case 'fixed':
+      if (w) decls.push(`width:${w}px`);
+      if (h) decls.push(`height:${h}px`);
+      break;
+    case 'full-width':
+      decls.push('width:100%');
+      if (aspectRatio) decls.push(`aspect-ratio:${aspectRatio}`);
+      break;
+    case 'cover':
+      decls.push('width:100%', 'height:100%', 'object-fit:cover');
+      break;
+    case 'none':
+      break;
+    case 'constrained':
+    default:
+      decls.push('width:100%');
+      if (w) decls.push(`max-width:${w}px`);
+      if (aspectRatio) decls.push(`aspect-ratio:${aspectRatio}`);
+      break;
+  }
+  return decls.join(';');
+};
+const cdnStyle = isCdnUrl ? [cdnLayoutStyle(), rest.style].filter(Boolean).join(';') || undefined : undefined;
+
+// --- CDN-side srcset -------------------------------------------------------
+const buildCdnUrl = (variantWidth?: number, variantHeight?: number): string | undefined =>
+  transformUrl({
+    url: resolved as string,
+    width: variantWidth,
+    height: variantHeight,
+    fallback: 'astro',
+  })?.toString();
+
+/**
+ * Densify the user-provided srcset breakpoints so the browser can match the
+ * actual display size more closely. Free for CDN URLs (variants are computed
+ * provider-side, no local CPU cost).
+ */
+const CDN_BREAKPOINTS = [320, 400, 500, 640, 720, 828, 960, 1080, 1200, 1440, 1600, 1920, 2048];
+const expandWidths = (raw?: number[]): number[] | undefined => {
+  if (!Array.isArray(raw) || raw.length === 0) return raw;
+  const min = Math.min(...raw);
+  const max = Math.max(...raw);
+  const extras = CDN_BREAKPOINTS.filter((bp) => bp > min && bp < max);
+  return [...new Set([...raw, ...extras])].sort((a, b) => a - b);
+};
+
+const heightFromWidth = (variantWidth: number): number | undefined =>
+  aspectRatio ? Math.round(variantWidth / aspectRatio) : undefined;
+
+const cdnSrc = isCdnUrl ? buildCdnUrl(w, h) : undefined;
+const cdnWidths = isCdnUrl ? expandWidths(widths) : undefined;
+const cdnSrcSet =
+  isCdnUrl && cdnWidths?.length
+    ? cdnWidths.map((bw) => `${buildCdnUrl(bw, heightFromWidth(bw))} ${bw}w`).join(', ')
+    : undefined;
+---
+
+{
+  isCdnUrl ? (
+    <img
+      src={cdnSrc}
+      srcset={cdnSrcSet}
+      width={w}
+      height={h}
+      alt={alt}
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+      {...rest}
+      style={cdnStyle}
+    />
+  ) : (
+    /* The native <Image /> typing is overly strict for our forwarding wrapper;
+       we cast through `unknown` once so each call site keeps clean types. */
+    resolved && (
+      <AstroImage
+        {...({
+          ...rest,
+          src: resolved,
+          width: w,
+          height: h,
+          alt,
+          widths,
+          format,
+          layout: nativeLayout,
+          style: localStyle,
+        } as unknown as Parameters<typeof AstroImage>[0])}
+      />
+    )
+  )
+}
+
+==> src/components/common/Intersect.astro <==
+---
+// Reveal-on-scroll animation controller. A single instance is rendered by the
+// layout; it observes elements using the `intersect` Tailwind variants and
+// staggers their reveal. The custom-element lifecycle re-runs it on each
+// client-side navigation, so no manual `astro:after-swap` wiring is needed.
+//
+// Rules that keep the reveal snappy:
+// - The stagger is computed per observer batch (the elements that enter
+//   together) and capped, so a fast scroll or an anchor jump never queues
+//   seconds of delay.
+// - An element counts as visible only when it actually intersects, so
+//   off-screen elements are never animated ahead of time.
+// - Only one level fades: a section whose children animate on their own is
+//   revealed at once, so items are not dimmed by a fading parent.
+---
+
+<aw-intersect aria-hidden="true"></aw-intersect>
+
+<style>
+  aw-intersect {
+    display: none;
+  }
+</style>
+
+<script>
+  /* Inspired by: https://github.com/heidkaemper/tailwindcss-intersect */
+  const SELECTOR = [
+    '[class*=" intersect:"]',
+    '[class*=":intersect:"]',
+    '[class^="intersect:"]',
+    '[class="intersect"]',
+    '[class*=" intersect "]',
+    '[class^="intersect "]',
+    '[class$=" intersect"]',
+  ].join(',');
+
+  const STAGGER_MS = 60;
+  const STAGGER_MAX_STEPS = 4;
+
+  class AwIntersect extends HTMLElement {
+    private observer: IntersectionObserver | null = null;
+    private elements: HTMLElement[] = [];
+    private thresholds = new WeakMap<Element, number>();
+    private onThemeChange = () => this.removeAnimationDelay();
+
+    connectedCallback() {
+      // The custom-element lifecycle re-runs this on every client-side
+      // navigation, so each page (initial load and navigations alike) reveals
+      // its sections with the same fade-in as you scroll them into view.
+      this.start();
+      document.addEventListener('aw:theme-change', this.onThemeChange);
+    }
+
+    disconnectedCallback() {
+      this.observer?.disconnect();
+      document.removeEventListener('aw:theme-change', this.onThemeChange);
+    }
+
+    private getThreshold(el: HTMLElement): number {
+      if (el.classList.contains('intersect-full')) return 0.99;
+      if (el.classList.contains('intersect-half')) return 0.5;
+      if (el.classList.contains('intersect-quarter')) return 0.25;
+      return 0;
+    }
+
+    private start() {
+      this.observer?.disconnect();
+      this.elements = Array.from(document.querySelectorAll<HTMLElement>(SELECTOR));
+
+      const observed: HTMLElement[] = [];
+      this.elements.forEach((el) => {
+        if (el.querySelector(SELECTOR)) {
+          // Container with animated children: show it at once, its children
+          // carry the animation.
+          el.style.animationDuration = '0s';
+          el.setAttribute('data-animated', 'true');
+          return;
+        }
+        el.setAttribute('no-intersect', '');
+        this.thresholds.set(el, this.getThreshold(el));
+        observed.push(el);
+      });
+
+      const callback: IntersectionObserverCallback = (entries) => {
+        let index = 0;
+        for (const entry of entries) {
+          const target = entry.target as HTMLElement;
+          const threshold = this.thresholds.get(target) ?? 0;
+          const once = target.classList.contains('intersect-once');
+          const visible = entry.isIntersecting && entry.intersectionRatio >= threshold;
+
+          if (visible) {
+            if (target.hasAttribute('data-animated')) continue;
+            const delay = target.classList.contains('intersect-no-queue')
+              ? 0
+              : Math.min(index++, STAGGER_MAX_STEPS) * STAGGER_MS;
+            target.removeAttribute('no-intersect');
+            target.setAttribute('data-animated', 'true');
+            target.style.animationDuration = '';
+            target.style.animationDelay = `${delay}ms`;
+            target.style.transitionDelay = `${delay}ms`;
+            if (once) this.observer?.unobserve(target);
+          } else if (!once) {
+            target.setAttribute('no-intersect', '');
+            target.removeAttribute('data-animated');
+            target.style.animationDelay = '';
+            target.style.transitionDelay = '';
+          }
+        }
+      };
+
+      this.observer = new IntersectionObserver(callback, { threshold: [0, 0.25, 0.5, 0.99] });
+      observed.forEach((el) => this.observer?.observe(el));
+    }
+
+    /*
+      REF: #643;
+      Remove the stagger delay so toggling the theme doesn't flicker. The
+      Observer only clears delays once elements leave the viewport, so the
+      <aw-theme-toggle> element asks us to clear them on demand.
+    */
+    private removeAnimationDelay() {
+      this.elements.forEach((el) => {
+        if (el.getAttribute('data-animated') === 'true') {
+          el.style.transitionDelay = '';
+          el.style.animationDelay = '';
+        }
+      });
+    }
+  }
+
+  if (!customElements.get('aw-intersect')) {
+    customElements.define('aw-intersect', AwIntersect);
+  }
+</script>
+
+==> src/components/common/Metadata.astro <==
+---
+import merge from 'lodash.merge';
+import { SEO } from 'astro-seo';
+
+import type { SEOProps } from 'astro-seo';
+
+import { SITE, METADATA, I18N } from 'astrowind:config';
+import type { MetaData, MetaDataOpenGraph } from '~/types';
+import { getCanonical } from '~/utils/permalinks';
+
+import { adaptOpenGraphImages } from '~/utils/images';
+
+export interface Props extends MetaData {
+  dontUseTitleTemplate?: boolean;
+}
+
+const {
+  title,
+  ignoreTitleTemplate = false,
+  canonical = String(getCanonical(String(Astro.url.pathname))),
+  robots = {},
+  description,
+  openGraph = {},
+  twitter = {},
+} = Astro.props;
+
+const mergedOg: MetaDataOpenGraph = merge(
+  {
+    url: canonical,
+    siteName: SITE?.name,
+    images: [],
+    locale: I18N?.language || 'en',
+    type: 'website',
+  },
+  METADATA?.openGraph,
+  { url: canonical, ...openGraph }
+);
+
+const adaptedOg = await adaptOpenGraphImages(mergedOg, Astro.site);
+
+const firstImage = adaptedOg?.images?.[0];
+
+function buildOpenGraph(og: MetaDataOpenGraph): SEOProps['openGraph'] | undefined {
+  if (!og) return undefined;
+
+  const imageUrl = firstImage?.url || '';
+  if (!imageUrl) return undefined;
+
+  return {
+    basic: {
+      title: title || METADATA?.title?.default || '',
+      type: og.type || 'website',
+      image: imageUrl,
+      url: og.url,
+    },
+    optional: {
+      description: description || METADATA?.description,
+      locale: og.locale,
+      siteName: og.siteName,
+    },
+    image: {
+      url: imageUrl,
+      width: firstImage?.width,
+      height: firstImage?.height,
+      alt: title || METADATA?.title?.default || '',
+    },
+    ...(og.type === 'article' && og.article ? { article: og.article } : {}),
+  };
+}
+
+const mergedTwitter = merge(
+  {
+    card: (adaptedOg?.images?.length ? 'summary_large_image' : 'summary') as 'summary_large_image' | 'summary',
+  },
+  METADATA?.twitter
+    ? {
+        card: METADATA.twitter.cardType as 'summary_large_image' | 'summary' | undefined,
+        site: METADATA.twitter.site,
+        creator: METADATA.twitter.handle,
+      }
+    : {},
+  twitter
+    ? {
+        card: twitter.cardType as 'summary_large_image' | 'summary' | undefined,
+        site: twitter.site,
+        creator: twitter.handle,
+      }
+    : {}
+);
+
+const seoProps: SEOProps = {
+  title: title || METADATA?.title?.default || '',
+  titleTemplate: ignoreTitleTemplate ? '%s' : METADATA?.title?.template || '%s',
+  canonical: canonical,
+  noindex:
+    typeof robots?.index !== 'undefined'
+      ? !robots.index
+      : typeof METADATA?.robots?.index !== 'undefined'
+        ? !METADATA.robots.index
+        : true,
+  nofollow:
+    typeof robots?.follow !== 'undefined'
+      ? !robots.follow
+      : typeof METADATA?.robots?.follow !== 'undefined'
+        ? !METADATA.robots.follow
+        : true,
+  description: description || METADATA?.description,
+  openGraph: buildOpenGraph(adaptedOg),
+  twitter: mergedTwitter,
+  surpressWarnings: true,
+};
+---
+
+<SEO {...seoProps} />
+
+==> src/components/common/SiteVerification.astro <==
+---
+import { SITE } from 'astrowind:config';
+---
+
+{SITE.googleSiteVerificationId && <meta name="google-site-verification" content={SITE.googleSiteVerificationId} />}
+
+==> src/components/common/SocialShare.astro <==
+---
+import { Icon } from 'astro-icon/components';
+
+export interface Props {
+  text: string;
+  url: string | URL;
+  class?: string;
+}
+
+const { text, url, class: className = 'inline-block' } = Astro.props;
+---
+
+<aw-social-share class={className}>
+  <span class="align-super font-bold text-slate-500 dark:text-slate-400">Share:</span>
+  <button
+    type="button"
+    class="ml-2 rtl:ml-0 rtl:mr-2"
+    title="Twitter Share"
+    aria-label="Twitter Share"
+    data-aw-social-share="twitter"
+    data-aw-url={url}
+    data-aw-text={text}
+    ><Icon
+      name="tabler:brand-x"
+      class="w-6 h-6 text-gray-400 dark:text-slate-500 hover:text-black dark:hover:text-slate-300"
+    />
+  </button>
+  <button
+    type="button"
+    class="ml-2 rtl:ml-0 rtl:mr-2"
+    title="Facebook Share"
+    aria-label="Facebook Share"
+    data-aw-social-share="facebook"
+    data-aw-url={url}
+    ><Icon
+      name="tabler:brand-facebook"
+      class="w-6 h-6 text-gray-400 dark:text-slate-500 hover:text-black dark:hover:text-slate-300"
+    />
+  </button>
+  <button
+    type="button"
+    class="ml-2 rtl:ml-0 rtl:mr-2"
+    title="Linkedin Share"
+    aria-label="Linkedin Share"
+    data-aw-social-share="linkedin"
+    data-aw-url={url}
+    data-aw-text={text}
+    ><Icon
+      name="tabler:brand-linkedin"
+      class="w-6 h-6 text-gray-400 dark:text-slate-500 hover:text-black dark:hover:text-slate-300"
+    />
+  </button>
+  <button
+    type="button"
+    class="ml-2 rtl:ml-0 rtl:mr-2"
+    title="Whatsapp Share"
+    aria-label="Whatsapp Share"
+    data-aw-social-share="whatsapp"
+    data-aw-url={url}
+    data-aw-text={text}
+    ><Icon
+      name="tabler:brand-whatsapp"
+      class="w-6 h-6 text-gray-400 dark:text-slate-500 hover:text-black dark:hover:text-slate-300"
+    />
+  </button>
+  <button
+    type="button"
+    class="ml-2 rtl:ml-0 rtl:mr-2"
+    title="Email Share"
+    aria-label="Email Share"
+    data-aw-social-share="mail"
+    data-aw-url={url}
+    data-aw-text={text}
+    ><Icon
+      name="tabler:mail"
+      class="w-6 h-6 text-gray-400 dark:text-slate-500 hover:text-black dark:hover:text-slate-300"
+    />
+  </button>
+</aw-social-share>
+
+<script>
+  const SHARE_URLS: Record<string, (url: string, text: string) => string> = {
+    facebook: (url) => `https://www.facebook.com/sharer.php?u=${url}`,
+    twitter: (url, text) => `https://twitter.com/intent/tweet?url=${url}&text=${text}`,
+    linkedin: (url, text) => `https://www.linkedin.com/shareArticle?mini=true&url=${url}&title=${text}`,
+    whatsapp: (_url, text) => `https://wa.me/?text=${text}%20${_url}`,
+    mail: (url, text) => `mailto:?subject=%22${text}%22&body=${text}%20${url}`,
+  };
+
+  class AwSocialShare extends HTMLElement {
+    connectedCallback() {
+      this.querySelectorAll<HTMLElement>('[data-aw-social-share]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const network = btn.getAttribute('data-aw-social-share') ?? '';
+          const url = encodeURIComponent(btn.getAttribute('data-aw-url') ?? '');
+          const text = encodeURIComponent(btn.getAttribute('data-aw-text') ?? '');
+          const build = SHARE_URLS[network];
+          if (!build) return;
+
+          const link = document.createElement('a');
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.href = build(url, text);
+          link.click();
+        });
+      });
+    }
+  }
+
+  if (!customElements.get('aw-social-share')) {
+    customElements.define('aw-social-share', AwSocialShare);
+  }
+</script>
+
+<style>
+  aw-social-share {
+    display: inline-block;
+  }
+</style>
+
+==> src/components/common/StructuredData.astro <==
+---
+// Emits one or more Schema.org objects as JSON-LD. Use it through the layout's
+// `head` slot: <StructuredData slot="head" schema={schema} />. Blog posts get
+// BlogPosting and BreadcrumbList automatically; the FAQs widget emits FAQPage.
+
+export interface Props {
+  schema: Record<string, unknown> | Array<Record<string, unknown>>;
+}
+
+const { schema } = Astro.props;
+---
+
+<script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
+
+==> src/components/common/ToggleMenu.astro <==
+---
+export interface Props {
+  label?: string;
+  class?: string;
+}
+
+const {
+  label = 'Toggle Menu',
+  class: className = 'flex flex-col h-12 w-12 rounded justify-center items-center cursor-pointer group',
+} = Astro.props;
+---
+
+<button type="button" class={className} aria-label={label} aria-expanded="false" data-aw-toggle-menu>
+  <span class="sr-only">{label}</span>
+  <slot>
+    <span
+      aria-hidden="true"
+      class="h-0.5 w-6 my-1 rounded-full bg-black dark:bg-white transition ease transform duration-200 opacity-80 group-[.expanded]:rotate-45 group-[.expanded]:translate-y-2.5"
+    ></span>
+    <span
+      aria-hidden="true"
+      class="h-0.5 w-6 my-1 rounded-full bg-black dark:bg-white transition ease transform duration-200 opacity-80 group-[.expanded]:opacity-0"
+    ></span>
+    <span
+      aria-hidden="true"
+      class="h-0.5 w-6 my-1 rounded-full bg-black dark:bg-white transition ease transform duration-200 opacity-80 group-[.expanded]:-rotate-45 group-[.expanded]:-translate-y-2.5"
+    ></span>
+  </slot>
+</button>
+
+==> src/components/common/ToggleTheme.astro <==
+---
+import { Icon } from 'astro-icon/components';
+
+import { UI } from 'astrowind:config';
+
+export interface Props {
+  label?: string;
+  class?: string;
+  iconClass?: string;
+  /** Icon shown in light mode (it invites to switch to dark). */
+  iconName?: string;
+  /** Icon shown in dark mode. */
+  iconNameDark?: string;
+}
+
+const {
+  label = 'Toggle between Dark and Light mode',
+  class:
+    className = 'text-muted dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 rounded-lg text-sm p-2.5 inline-flex items-center',
+  iconClass = 'w-6 h-6',
+  iconName = 'tabler:moon',
+  iconNameDark = 'tabler:sun',
+} = Astro.props;
+---
+
+{
+  !(UI.theme && UI.theme.endsWith(':only')) && (
+    <aw-theme-toggle>
+      <button type="button" class={className} aria-label={label} data-aw-toggle-color-scheme>
+        <span class:list={['relative block', iconClass]}>
+          <Icon
+            name={iconName}
+            class="absolute inset-0 h-full w-full transition-[opacity,transform] duration-200 motion-reduce:transition-none [html.dark_&]:-rotate-90 [html.dark_&]:scale-0 [html.dark_&]:opacity-0"
+          />
+          <Icon
+            name={iconNameDark}
+            class="absolute inset-0 h-full w-full rotate-90 scale-0 opacity-0 transition-[opacity,transform] duration-200 motion-reduce:transition-none [html.dark_&]:rotate-0 [html.dark_&]:scale-100 [html.dark_&]:opacity-100"
+          />
+        </span>
+      </button>
+    </aw-theme-toggle>
+  )
+}
+
+<style>
+  aw-theme-toggle {
+    display: contents;
+  }
+</style>
+
+<script>
+  class AwThemeToggle extends HTMLElement {
+    connectedCallback() {
+      this.querySelector('[data-aw-toggle-color-scheme]')?.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.theme = isDark ? 'dark' : 'light';
+        // Let the reveal-on-scroll controller drop its stagger delay so the
+        // theme change doesn't flicker mid-animation (see REF #643).
+        document.dispatchEvent(new CustomEvent('aw:theme-change'));
+      });
+    }
+  }
+
+  if (!customElements.get('aw-theme-toggle')) {
+    customElements.define('aw-theme-toggle', AwThemeToggle);
+  }
+</script>
+
+==> src/components/ui/Button.astro <==
+---
+import { Icon } from 'astro-icon/components';
+import { twMerge } from 'tailwind-merge';
+import type { CallToAction as Props } from '~/types';
+
+const {
+  variant = 'secondary',
+  target,
+  text = Astro.slots.render('default'),
+  icon = '',
+  class: className = '',
+  type,
+  ...rest
+} = Astro.props;
+
+const variants = {
+  primary: 'btn-primary',
+  secondary: 'btn-secondary',
+  tertiary: 'btn btn-tertiary',
+  link: 'cursor-pointer hover:text-primary',
+};
+---
+
+{
+  type === 'button' || type === 'submit' || type === 'reset' ? (
+    <button type={type} class={twMerge(variants[variant] || '', className)} {...rest}>
+      <Fragment set:html={text} />
+      {icon && <Icon name={icon} class="w-5 h-5 ml-1 -mr-1.5 rtl:mr-1 rtl:-ml-1.5 inline-block" />}
+    </button>
+  ) : (
+    <a
+      class={twMerge(variants[variant] || '', className)}
+      {...(target ? { target: target, rel: 'noopener noreferrer' } : {})}
+      {...rest}
+    >
+      <Fragment set:html={text} />
+      {icon && <Icon name={icon} class="w-5 h-5 ml-1 -mr-1.5 rtl:mr-1 rtl:-ml-1.5 inline-block" />}
+    </a>
+  )
+}
+
+==> src/components/ui/Form.astro <==
+---
+import type { Form as Props } from '~/types';
+import Button from '~/components/ui/Button.astro';
+
+const { inputs, textarea, disclaimer, button = 'Contact us', description = '' } = Astro.props;
+---
+
+<form>
+  {
+    inputs &&
+      inputs.map(
+        ({ type = 'text', name, label = '', autocomplete = 'on', placeholder = '' }) =>
+          name && (
+            <div class="mb-6">
+              {label && (
+                <label for={name} class="block text-sm font-medium">
+                  {label}
+                </label>
+              )}
+              <input
+                type={type}
+                name={name}
+                id={name}
+                autocomplete={autocomplete}
+                placeholder={placeholder}
+                class="py-3 px-4 block w-full text-md rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-slate-900"
+              />
+            </div>
+          )
+      )
+  }
+
+  {
+    textarea && (
+      <div>
+        <label for="textarea" class="block text-sm font-medium">
+          {textarea.label}
+        </label>
+        <textarea
+          id="textarea"
+          name={textarea.name ? textarea.name : 'message'}
+          rows={textarea.rows ? textarea.rows : 4}
+          placeholder={textarea.placeholder}
+          class="py-3 px-4 block w-full text-md rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-slate-900"
+        />
+      </div>
+    )
+  }
+
+  {
+    disclaimer && (
+      <div class="mt-3 flex items-start">
+        <div class="flex mt-0.5">
+          <input
+            id="disclaimer"
+            name="disclaimer"
+            type="checkbox"
+            class="cursor-pointer mt-1 py-3 px-4 block w-full text-md rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-slate-900"
+          />
+        </div>
+        <div class="ml-3">
+          <label for="disclaimer" class="cursor-pointer select-none text-sm text-gray-600 dark:text-gray-400">
+            {disclaimer.label}
+          </label>
+        </div>
+      </div>
+    )
+  }
+
+  {
+    button && (
+      <div class="mt-10 grid">
+        <Button variant="primary" type="submit">
+          {button}
+        </Button>
+      </div>
+    )
+  }
+
+  {
+    description && (
+      <div class="mt-3 text-center">
+        <p class="text-sm text-gray-600 dark:text-gray-400">{description}</p>
+      </div>
+    )
+  }
+</form>
+
+==> src/components/ui/Headline.astro <==
+---
+import type { Headline as Props } from '~/types';
+import { twMerge } from 'tailwind-merge';
+
+const {
+  title = await Astro.slots.render('title'),
+  subtitle = await Astro.slots.render('subtitle'),
+  tagline,
+  classes = {},
+} = Astro.props;
+
+const {
+  container: containerClass = 'max-w-3xl',
+  title: titleClass = 'text-3xl md:text-4xl ',
+  subtitle: subtitleClass = 'text-xl',
+} = classes;
+---
+
+{
+  (title || subtitle || tagline) && (
+    <div class={twMerge('mb-8 md:mx-auto md:mb-12 text-center', containerClass)}>
+      {tagline && (
+        <p class="text-base text-secondary dark:text-blue-200 font-bold tracking-wide uppercase" set:html={tagline} />
+      )}
+      {title && (
+        <h2
+          class={twMerge(
+            'font-bold leading-tighter tracking-tighter font-heading text-heading text-3xl text-balance',
+            titleClass
+          )}
+          set:html={title}
+        />
+      )}
+
+      {subtitle && <p class={twMerge('mt-4 text-muted text-pretty', subtitleClass)} set:html={subtitle} />}
+    </div>
+  )
+}
+
+==> src/components/ui/Timeline.astro <==
+---
+import { Icon } from 'astro-icon/components';
+import { twMerge } from 'tailwind-merge';
+import type { Item } from '~/types';
+
+export interface Props {
+  items?: Array<Item>;
+  defaultIcon?: string;
+  classes?: Record<string, string>;
+}
+
+const { items = [], classes = {}, defaultIcon } = Astro.props as Props;
+
+const {
+  container: containerClass = '',
+  panel: panelClass = '',
+  title: titleClass = '',
+  description: descriptionClass = '',
+  icon: defaultIconClass = 'text-primary dark:text-slate-200 border-primary/40 dark:border-blue-700/60',
+} = classes;
+---
+
+{
+  items && items.length > 0 && (
+    <div class={containerClass}>
+      {items.map(({ title, description, icon, classes: itemClasses = {} }, index = 0) => (
+        <div
+          class={twMerge(
+            'flex intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade',
+            panelClass,
+            itemClasses?.panel
+          )}
+        >
+          <div class="flex flex-col items-center mr-4 rtl:mr-0 rtl:ml-4">
+            <div>
+              <div class="flex items-center justify-center">
+                {(icon || defaultIcon) && (
+                  <Icon
+                    name={icon || defaultIcon}
+                    class={twMerge('w-10 h-10 p-2 rounded-full border-2', defaultIconClass, itemClasses?.icon)}
+                  />
+                )}
+              </div>
+            </div>
+            {index !== items.length - 1 && <div class="w-px h-full bg-black/10 dark:bg-slate-400/50" />}
+          </div>
+          <div class={`pt-1 ${index !== items.length - 1 ? 'pb-8' : ''}`}>
+            {title && <p class={twMerge('text-xl font-bold', titleClass, itemClasses?.title)} set:html={title} />}
+            {description && (
+              <p
+                class={twMerge('text-muted mt-2', descriptionClass, itemClasses?.description)}
+                set:html={description}
+              />
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+==> src/components/ui/WidgetWrapper.astro <==
+---
+import type { HTMLTag } from 'astro/types';
+import type { Widget } from '~/types';
+import { twMerge } from 'tailwind-merge';
+
+export interface Props extends Widget {
+  containerClass?: string;
+  ['as']?: HTMLTag;
+}
+
+const { id, isDark = false, containerClass = '', bg, as = 'section' } = Astro.props;
+
+const WrapperTag = as;
+---
+
+<WrapperTag class="relative not-prose scroll-mt-[72px]" {...id ? { id } : {}}>
+  <div class="absolute inset-0 pointer-events-none -z-[1]" aria-hidden="true">
+    <slot name="bg">
+      {
+        bg ? (
+          <Fragment set:html={bg} />
+        ) : (
+          <div class:list={['absolute inset-0', { 'bg-dark dark:bg-transparent': isDark }]} />
+        )
+      }
+    </slot>
+  </div>
+  <div
+    class:list={[
+      twMerge(
+        'relative mx-auto max-w-7xl px-4 md:px-6 py-12 md:py-16 lg:py-20 text-default intersect-once intersect-quarter intersect-no-queue motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade',
+        containerClass
+      ),
+      { dark: isDark },
+    ]}
+  >
+    <slot />
+  </div>
+</WrapperTag>
+
+==> src/data/post/en/corporate-law-general-assembly-essentials.mdx <==
+---
+title: Key Principles Governing Ordinary General Assembly Meetings in Turkish Joint-Stock Companies
+translationKey: sirketler-hukuku-genel-kurul
+excerpt: A general briefing note outlining convocation procedures, mandatory agenda items, and quorum requirements for ordinary general assembly meetings under the Turkish Commercial Code No. 6102.
+category: Corporate Law
+tags:
+  - Turkish Commercial Code
+  - General Assembly
+  - Corporate Governance
+image: ~/assets/images/default.png
+imageAlt: Karacabey Legal briefing cover image
+publishDate: 2026-12-01T09:00:00.000Z
+updateDate: ''
+author: Karacabey Legal
+draft: false
+---
+
+This briefing note summarizes the core procedural framework applicable to ordinary general assembly meetings of joint-stock companies under the Turkish Commercial Code No. 6102 ("TCC") for general informational purposes.
+
+## 1. Timing and Convocation Notice
+
+Under Article 409 of the TCC, ordinary general assembly meetings are convened within three months following the end of each fiscal period. Notice of the meeting must be published in the Turkish Trade Registry Gazette and on the company's website (where applicable) at least two weeks prior to the meeting date.
+
+## 2. Mandatory Agenda Items
+
+Typical agenda items include approval of financial statements, review of the board of directors' annual report, allocation of net profits, release of board members, and election of corporate bodies where required.
+
+> **Disclaimer:** This publication is prepared solely for general informational purposes and does not constitute formal legal advice.
+==> src/data/post/tr/sirketler-hukuku-genel-kurul-esaslari.mdx <==
+---
+title: Anonim Şirketlerde Olağan Genel Kurul Toplantılarına İlişkin Temel Esaslar
+translationKey: sirketler-hukuku-genel-kurul
+excerpt: 6102 sayılı Türk Ticaret Kanunu kapsamında anonim şirket olağan genel kurul toplantılarının çağrı usulü, gündem maddeleri ve toplantı nisapları hakkında genel bilgilendirme notu.
+category: Şirketler Hukuku
+tags:
+  - Türk Ticaret Kanunu
+  - Genel Kurul
+  - Kurumsal Yönetim
+image: ~/assets/images/default.png
+imageAlt: Karacabey Legal hukuki bilgi notu kapak görseli
+publishDate: 2026-12-01T09:00:00.000Z
+updateDate: ''
+author: Karacabey Legal
+draft: false
+---
+
+Bu bilgi notu, 6102 sayılı Türk Ticaret Kanunu ("TTK") çerçevesinde anonim şirketlerin her faaliyet dönemi sonunda gerçekleştirmesi gereken olağan genel kurul toplantılarına ilişkin temel usul kurallarını genel bilgilendirme amacıyla özetlemektedir.
+
+## 1. Toplantı Süresi ve Çağrı Usulü
+
+TTK m. 409 uyarınca olağan genel kurul toplantıları her faaliyet dönemi sonundan itibaren üç ay içinde yapılır. Toplantıya çağrı, esas sözleşmede gösterilen şekilde, şirketin internet sitesinde ve Türkiye Ticaret Sicili Gazetesi'nde yayımlanan ilanla toplantı gününden en az iki hafta önce gerçekleştirilir.
+
+## 2. Gündem ve Zorunlu Belgeler
+
+Olağan genel kurul gündeminde organların seçimine, finansal tablolara, yönetim kurulunun yıllık raporuna, kârın kullanım şekline ve yöneticilerin ibralarına ilişkin maddeler yer alır.
+
+> **Bilgilendirme Notu:** Bu metin yalnızca genel hukuki bilgilendirme amacı taşımaktadır ve somut olaylara yönelik hukuki görüş niteliğinde değildir.
+==> src/i18n/routes.ts <==
+export type Lang = 'tr' | 'en';
+
+export interface RoutePair {
+  tr: string;
+  en: string;
+}
+
+export const ROUTE_PAIRS: Record<string, RoutePair> = {
+  home: { tr: '/', en: '/en' },
+  about: { tr: '/hakkimizda', en: '/en/about' },
+  practices: { tr: '/calisma-alanlari', en: '/en/practice-areas' },
+  team: { tr: '/ekibimiz', en: '/en/team' },
+  publications: { tr: '/yayinlar', en: '/en/publications' },
+  contact: { tr: '/iletisim', en: '/en/contact' },
+  kvkk: { tr: '/kvkk', en: '/en/privacy-kvkk' },
+  cookies: { tr: '/cerez-politikasi', en: '/en/cookie-policy' },
+  legalNotice: { tr: '/yasal-uyari', en: '/en/legal-notice' },
+};
+
+export function normalizePath(pathname: string): string {
+  if (!pathname || pathname === '/') return '/';
+  return pathname.replace(/\/+$/, '');
+}
+
+export function getLangFromUrl(url: URL): Lang {
+  const path = normalizePath(url.pathname);
+  return path === '/en' || path.startsWith('/en/') ? 'en' : 'tr';
+}
+
+export function getOtherLang(lang: Lang): Lang {
+  return lang === 'tr' ? 'en' : 'tr';
+}
+
+export function getAlternatePath(pathname: string, targetLang: Lang): string {
+  const clean = normalizePath(pathname);
+
+  for (const pair of Object.values(ROUTE_PAIRS)) {
+    if (pair.tr === clean || pair.en === clean) {
+      return pair[targetLang];
+    }
+  }
+
+  // Sayfalanmış yayın listesi alt rotaları (/yayinlar/2 <-> /en/publications)
+  if (clean.startsWith('/yayinlar')) {
+    return targetLang === 'en' ? ROUTE_PAIRS.publications.en : ROUTE_PAIRS.publications.tr;
+  }
+  if (clean.startsWith('/en/publications')) {
+    return targetLang === 'tr' ? ROUTE_PAIRS.publications.tr : ROUTE_PAIRS.publications.en;
+  }
+
+  return targetLang === 'en' ? '/en' : '/';
+}
+==> src/i18n/ui.ts <==
+import type { Lang } from './routes';
+
+export const UI_TEXT = {
+  tr: {
+    siteName: 'Karacabey Legal',
+    firmTitle: 'Karacabey Legal Avukatlık Bürosu',
+    switchLabel: 'EN',
+    switchAria: 'Switch language to English',
+    navAria: 'Ana menü',
+    home: 'Ana Sayfa',
+    publicationsTitle: 'Hukuki Yayınlar ve Bilgi Notları',
+    publicationsSubtitle:
+      'Güncel mevzuat gelişmeleri, yargı kararları ve uygulamaya ilişkin genel bilgilendirme metinleri.',
+    backToPublications: 'Tüm Yayınlara Dön',
+    prevPage: 'Önceki Sayfa',
+    nextPage: 'Sonraki Sayfa',
+    categoryPrefix: 'Kategori:',
+    tagPrefix: 'Konu:',
+    notFoundTitle: 'Sayfa Bulunamadı',
+    notFoundDesc: 'Aradığınız sayfa kaldırılmış, taşınmış veya adresi değiştirilmiş olabilir.',
+    backHome: 'Ana Sayfaya Dön',
+  },
+  en: {
+    siteName: 'Karacabey Legal',
+    firmTitle: 'Karacabey Legal Law Office',
+    switchLabel: 'TR',
+    switchAria: 'Dili Türkçe olarak değiştir',
+    navAria: 'Main navigation',
+    home: 'Home',
+    publicationsTitle: 'Legal Publications & Briefings',
+    publicationsSubtitle:
+      'General legal updates, legislative notes, and commentary on Turkish and cross-border practice.',
+    backToPublications: 'Back to Publications',
+    prevPage: 'Previous Page',
+    nextPage: 'Next Page',
+    categoryPrefix: 'Category:',
+    tagPrefix: 'Topic:',
+    notFoundTitle: 'Page Not Found',
+    notFoundDesc: 'The page you are looking for may have been moved, renamed, or is no longer available.',
+    backHome: 'Return to Home',
+  },
+} as const;
+
+export function getUiText(lang: Lang) {
+  return UI_TEXT[lang];
+}
+==> src/layouts/LandingLayout.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import Header from '~/components/widgets/Header.astro';
+
+import { headerData } from '~/navigation';
+import type { MetaData } from '~/types';
+
+export interface Props {
+  metadata?: MetaData;
+}
+
+const { metadata } = Astro.props;
+
+// Landing pages show a reduced header: only the "Landing" dropdown from the
+// main navigation (looked up by label so reordering navigation.ts is safe).
+const landingMenu = headerData?.links?.find((link) => link.text === 'Landing');
+---
+
+<PageLayout metadata={metadata}>
+  <Fragment slot="announcement">
+    <slot name="announcement" />
+  </Fragment>
+  <Fragment slot="header">
+    <slot name="header">
+      <Header
+        links={landingMenu ? [landingMenu] : undefined}
+        actions={[
+          {
+            text: 'Download',
+            href: 'https://github.com/arthelokyo/astrowind',
+          },
+        ]}
+        showToggleTheme
+        position="right"
+      />
+    </slot>
+  </Fragment>
+  <slot />
+</PageLayout>
+
+==> src/layouts/Layout.astro <==
+---
+import '~/assets/styles/tailwind.css';
+
+import { Font } from 'astro:assets';
+import { I18N, SITE } from 'astrowind:config';
+
+import CommonMeta from '~/components/common/CommonMeta.astro';
+import Favicons from '~/components/Favicons.astro';
+import CustomStyles from '~/components/CustomStyles.astro';
+import ApplyColorMode from '~/components/common/ApplyColorMode.astro';
+import Metadata from '~/components/common/Metadata.astro';
+import SiteVerification from '~/components/common/SiteVerification.astro';
+import Analytics from '~/components/common/Analytics.astro';
+import Intersect from '~/components/common/Intersect.astro';
+import { ClientRouter } from 'astro:transitions';
+
+import { getLangFromUrl, getAlternatePath, type Lang } from '~/i18n/routes';
+import type { MetaData as MetaDataType } from '~/types';
+
+export interface Props {
+  metadata?: MetaDataType;
+  lang?: Lang;
+  alternates?: Partial<Record<Lang, string>>;
+}
+
+const { metadata = {}, lang: propLang, alternates } = Astro.props;
+const { textDirection } = I18N;
+const lang = propLang ?? getLangFromUrl(Astro.url);
+
+const siteBase = Astro.site?.toString() || SITE?.site || 'https://karacabey.av.tr';
+const trPath = alternates?.tr ?? (lang === 'tr' ? Astro.url.pathname : getAlternatePath(Astro.url.pathname, 'tr'));
+const enPath = alternates?.en ?? (lang === 'en' ? Astro.url.pathname : getAlternatePath(Astro.url.pathname, 'en'));
+
+const trHref = trPath ? new URL(trPath, siteBase).toString() : undefined;
+const enHref = enPath ? new URL(enPath, siteBase).toString() : undefined;
+---
+
+<!doctype html>
+<html lang={lang} dir={textDirection} class="2xl:text-[20px]">
+  <head>
+    <CommonMeta />
+    <Favicons />
+    <Font cssVariable="--font-inter" preload />
+    <Font cssVariable="--font-newsreader" preload />
+    <CustomStyles />
+    <ApplyColorMode />
+    <Metadata {...metadata} />
+    <SiteVerification />
+    <Analytics />
+
+    {trHref && <link rel="alternate" hreflang="tr-TR" href={trHref} />}
+    {enHref && <link rel="alternate" hreflang="en-US" href={enHref} />}
+    {trHref && <link rel="alternate" hreflang="x-default" href={trHref} />}
+
+    <link rel="preconnect" href="https://images.unsplash.com" />
+
+    <ClientRouter fallback="swap" />
+
+    <slot name="head" />
+  </head>
+
+  <body class="antialiased text-default bg-page tracking-tight min-h-screen flex flex-col">
+    <slot />
+
+    <Intersect />
+  </body>
+</html>
+==> src/layouts/MarkdownLayout.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import type { MetaData } from '~/types';
+
+export interface Props {
+  frontmatter: {
+    title?: string;
+    description?: string;
+    updatedAt?: string;
+  };
+}
+
+const { frontmatter } = Astro.props;
+
+const metadata: MetaData = {
+  title: frontmatter?.title,
+  description: frontmatter?.description,
+};
+---
+
+<PageLayout metadata={metadata}>
+  <section class="px-4 py-14 sm:px-6 mx-auto lg:px-8 lg:py-20 max-w-4xl">
+    <header class="mb-10 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <h1 class="font-bold font-heading text-3xl md:text-4xl leading-tight tracking-tight text-heading">
+        {frontmatter.title}
+      </h1>
+      {
+        frontmatter.updatedAt && (
+          <p class="mt-3 text-sm text-muted">
+            {frontmatter.updatedAt}
+          </p>
+        )
+      }
+    </header>
+    <div
+      class="mx-auto prose prose-base lg:prose-lg dark:prose-invert dark:prose-headings:text-slate-100 prose-headings:font-heading prose-headings:leading-tight prose-a:text-primary prose-strong:text-heading max-w-none"
+    >
+      <slot />
+    </div>
+  </section>
+</PageLayout>
+==> src/layouts/PageLayout.astro <==
+---
+import Layout from '~/layouts/Layout.astro';
+import Header from '~/components/widgets/Header.astro';
+import Footer from '~/components/widgets/Footer.astro';
+
+import { getHeaderData, getFooterData } from '~/navigation';
+import { getLangFromUrl, getOtherLang, getAlternatePath, ROUTE_PAIRS, type Lang } from '~/i18n/routes';
+import { getUiText } from '~/i18n/ui';
+import type { MetaData } from '~/types';
+
+export interface Props {
+  metadata?: MetaData;
+  lang?: Lang;
+  alternates?: Partial<Record<Lang, string>>;
+}
+
+const { metadata, lang: propLang, alternates } = Astro.props;
+const lang = propLang ?? getLangFromUrl(Astro.url);
+const otherLang = getOtherLang(lang);
+const ui = getUiText(lang);
+
+const headerData = getHeaderData(lang);
+const footerData = getFooterData(lang);
+
+const targetHref = alternates?.[otherLang] ?? getAlternatePath(Astro.url.pathname, otherLang);
+const homeHref = ROUTE_PAIRS.home[lang];
+---
+
+<Layout metadata={metadata} lang={lang} alternates={alternates}>
+  <slot name="head" slot="head" />
+
+  <slot name="header">
+    <Header
+      {...headerData}
+      isSticky
+      showToggleTheme
+      homeHref={homeHref}
+      navAriaLabel={ui.navAria}
+      langSwitch={{
+        current: lang,
+        targetHref,
+        targetLabel: ui.switchLabel,
+        ariaLabel: ui.switchAria,
+      }}
+    />
+  </slot>
+
+  <main class="flex-1">
+    <slot />
+  </main>
+
+  <slot name="footer">
+    <Footer {...footerData} />
+  </slot>
+</Layout>
+==> src/pages/404.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import { getLangFromUrl, ROUTE_PAIRS } from '~/i18n/routes';
+import { getUiText } from '~/i18n/ui';
+
+const lang = getLangFromUrl(Astro.url);
+const ui = getUiText(lang);
+
+const metadata = {
+  title: `404 — ${ui.notFoundTitle}`,
+  robots: { index: false, follow: false },
+};
+---
+
+<PageLayout metadata={metadata} lang={lang}>
+  <section class="flex items-center h-full p-12 sm:p-16">
+    <div class="container flex flex-col items-center justify-center px-5 mx-auto my-8">
+      <div class="max-w-md text-center">
+        <h1 class="mb-6 font-heading font-bold text-8xl text-primary">404</h1>
+        <p class="text-2xl md:text-3xl font-heading font-semibold text-heading">{ui.notFoundTitle}</p>
+        <p class="mt-4 mb-8 text-base text-muted">{ui.notFoundDesc}</p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <a rel="noopener noreferrer" href={ROUTE_PAIRS.home.tr} class="btn-primary">
+            Ana Sayfa (TR)
+          </a>
+          <a rel="noopener noreferrer" href={ROUTE_PAIRS.home.en} class="btn-secondary">
+            Home (EN)
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</PageLayout>
+==> src/pages/[...blog]/[...page].astro <==
+---
+import type { InferGetStaticPropsType, GetStaticPaths } from 'astro';
+
+import Layout from '~/layouts/PageLayout.astro';
+import BlogList from '~/components/blog/List.astro';
+import Headline from '~/components/blog/Headline.astro';
+import Pagination from '~/components/blog/Pagination.astro';
+
+import { blogListRobots, getStaticPathsBlogList } from '~/utils/blog';
+import { ROUTE_PAIRS, type Lang } from '~/i18n/routes';
+import { getUiText } from '~/i18n/ui';
+
+export const prerender = true;
+
+export const getStaticPaths = (async ({ paginate }) => {
+  return await getStaticPathsBlogList({ paginate });
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { page, lang } = Astro.props as Props & { lang: Lang };
+const ui = getUiText(lang);
+const currentPage = page.currentPage ?? 1;
+
+const metadata = {
+  title: `${ui.publicationsTitle}${currentPage > 1 ? ` — ${currentPage}` : ''}`,
+  description: ui.publicationsSubtitle,
+  robots: {
+    index: blogListRobots?.index && currentPage === 1,
+    follow: blogListRobots?.follow,
+  },
+  openGraph: {
+    type: 'blog',
+  },
+};
+---
+
+<Layout
+  metadata={metadata}
+  lang={lang}
+  alternates={{ tr: ROUTE_PAIRS.publications.tr, en: ROUTE_PAIRS.publications.en }}
+>
+  <section class="px-6 sm:px-6 py-12 sm:py-16 lg:py-20 mx-auto max-w-4xl">
+    <Headline subtitle={ui.publicationsSubtitle}>
+      {ui.publicationsTitle}
+    </Headline>
+    <BlogList posts={page.data} />
+    <Pagination
+      prevUrl={page.url.prev}
+      nextUrl={page.url.next}
+      prevText={ui.prevPage}
+      nextText={ui.nextPage}
+    />
+  </section>
+</Layout>
+==> src/pages/[...blog]/[category]/[...page].astro <==
+---
+import type { InferGetStaticPropsType, GetStaticPaths } from 'astro';
+import { blogCategoryRobots, getStaticPathsBlogCategory } from '~/utils/blog';
+
+import Layout from '~/layouts/PageLayout.astro';
+import BlogList from '~/components/blog/List.astro';
+import Headline from '~/components/blog/Headline.astro';
+import Pagination from '~/components/blog/Pagination.astro';
+
+export const prerender = true;
+
+export const getStaticPaths = (async ({ paginate }) => {
+  return await getStaticPathsBlogCategory({ paginate });
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { page, category } = Astro.props as Props;
+const currentPage = page.currentPage ?? 1;
+
+const metadata = {
+  title: `${category.title}${currentPage > 1 ? ` — ${currentPage}` : ''}`,
+  robots: {
+    index: blogCategoryRobots?.index,
+    follow: blogCategoryRobots?.follow,
+  },
+};
+---
+
+<Layout metadata={metadata}>
+  <section class="px-4 md:px-6 py-12 sm:py-16 lg:py-20 mx-auto max-w-4xl">
+    <Headline>{category.title}</Headline>
+    <BlogList posts={page.data} />
+    <Pagination prevUrl={page.url.prev} nextUrl={page.url.next} prevText="Önceki" nextText="Sonraki" />
+  </section>
+</Layout>
+==> src/pages/[...blog]/[tag]/[...page].astro <==
+---
+import type { InferGetStaticPropsType, GetStaticPaths } from 'astro';
+import { blogTagRobots, getStaticPathsBlogTag } from '~/utils/blog';
+
+import Layout from '~/layouts/PageLayout.astro';
+import BlogList from '~/components/blog/List.astro';
+import Headline from '~/components/blog/Headline.astro';
+import Pagination from '~/components/blog/Pagination.astro';
+
+export const prerender = true;
+
+export const getStaticPaths = (async ({ paginate }) => {
+  return await getStaticPathsBlogTag({ paginate });
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { page, tag } = Astro.props as Props;
+const currentPage = page.currentPage ?? 1;
+
+const metadata = {
+  title: `#${tag.title}${currentPage > 1 ? ` — ${currentPage}` : ''}`,
+  robots: {
+    index: blogTagRobots?.index,
+    follow: blogTagRobots?.follow,
+  },
+};
+---
+
+<Layout metadata={metadata}>
+  <section class="px-4 md:px-6 py-12 sm:py-16 lg:py-20 mx-auto max-w-4xl">
+    <Headline>#{tag.title}</Headline>
+    <BlogList posts={page.data} />
+    <Pagination prevUrl={page.url.prev} nextUrl={page.url.next} prevText="Önceki" nextText="Sonraki" />
+  </section>
+</Layout>
+==> src/pages/[...blog]/index.astro <==
+---
+import type { InferGetStaticPropsType, GetStaticPaths } from 'astro';
+import merge from 'lodash.merge';
+import type { ImageMetadata } from 'astro';
+
+import Layout from '~/layouts/PageLayout.astro';
+import SinglePost from '~/components/blog/SinglePost.astro';
+import ToBlogLink from '~/components/blog/ToBlogLink.astro';
+import RelatedPosts from '~/components/blog/RelatedPosts.astro';
+import Breadcrumbs from '~/components/common/Breadcrumbs.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+
+import { getCanonical, getPermalink } from '~/utils/permalinks';
+import {
+  getStaticPathsBlogPost,
+  findTranslatedPost,
+  blogPostRobots,
+  isBlogListRouteEnabled,
+  isBlogCategoryRouteEnabled,
+} from '~/utils/blog';
+import { findImage } from '~/utils/images';
+import { truncateAtWord } from '~/utils/utils';
+import { ROUTE_PAIRS, type Lang } from '~/i18n/routes';
+import { getUiText } from '~/i18n/ui';
+import type { MetaData } from '~/types';
+import { SITE } from 'astrowind:config';
+
+export const prerender = true;
+
+export const getStaticPaths = (async () => {
+  return await getStaticPathsBlogPost();
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { post } = Astro.props as Props;
+const lang: Lang = post.lang ?? 'tr';
+const ui = getUiText(lang);
+
+const translatedPost = await findTranslatedPost(post);
+const currentPath = getPermalink(post.permalink, 'post');
+const translatedPath = translatedPost
+  ? getPermalink(translatedPost.permalink, 'post')
+  : ROUTE_PAIRS.publications[lang === 'tr' ? 'en' : 'tr'];
+
+const alternates: Partial<Record<Lang, string>> =
+  lang === 'tr'
+    ? { tr: currentPath, en: translatedPath }
+    : { tr: translatedPath, en: currentPath };
+
+const url = getCanonical(currentPath);
+const image = (await findImage(post.image)) as ImageMetadata | string | undefined;
+
+const metadata = merge(
+  {
+    title: post.title,
+    description: truncateAtWord(post.excerpt, 155),
+    robots: {
+      index: blogPostRobots?.index,
+      follow: blogPostRobots?.follow,
+    },
+    openGraph: {
+      type: 'article',
+      article: {
+        publishedTime: post.publishDate.toISOString(),
+        modifiedTime: (post.updateDate ?? post.publishDate).toISOString(),
+        ...(post.author ? { authors: [post.author] } : {}),
+        ...(post.category ? { section: post.category.title } : {}),
+        ...(post.tags?.length ? { tags: post.tags.map((tag) => tag.title) } : {}),
+      },
+      ...(image
+        ? { images: [{ url: image, width: (image as ImageMetadata)?.width, height: (image as ImageMetadata)?.height }] }
+        : {}),
+    },
+  },
+  { ...(post?.metadata ? { ...post.metadata, canonical: post.metadata?.canonical || url } : {}) }
+) as MetaData;
+
+const imageUrl = typeof image === 'string' ? image : image?.src;
+
+const articleSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  inLanguage: lang === 'en' ? 'en-US' : 'tr-TR',
+  headline: post.title,
+  description: post.excerpt,
+  datePublished: post.publishDate.toISOString(),
+  dateModified: (post.updateDate ?? post.publishDate).toISOString(),
+  ...(post.author ? { author: { '@type': 'Person', name: post.author } } : {}),
+  publisher: { '@type': 'Organization', name: SITE?.name },
+  ...(imageUrl ? { image: imageUrl.startsWith('http') ? imageUrl : new URL(imageUrl, Astro.site).toString() } : {}),
+  ...(post.category ? { articleSection: post.category.title } : {}),
+  ...(post.tags?.length ? { keywords: post.tags.map((tag) => tag.title).join(', ') } : {}),
+  mainEntityOfPage: String(url),
+};
+
+const breadcrumbs = [
+  { text: ui.home, href: ROUTE_PAIRS.home[lang] },
+  ...(isBlogListRouteEnabled ? [{ text: lang === 'en' ? 'Publications' : 'Yayınlar', href: ROUTE_PAIRS.publications[lang] }] : []),
+  ...(post.category && isBlogCategoryRouteEnabled
+    ? [{ text: post.category.title, href: getPermalink(post.category.slug, 'category') }]
+    : []),
+  { text: post.title },
+];
+---
+
+<Layout metadata={metadata} lang={lang} alternates={alternates}>
+  <StructuredData slot="head" schema={articleSchema} />
+  <Breadcrumbs bar hideCurrent items={breadcrumbs} />
+  <SinglePost post={{ ...post, image }} url={url}>
+    {post.Content && <post.Content />}
+  </SinglePost>
+  <ToBlogLink lang={lang} />
+  <RelatedPosts post={post} />
+</Layout>
+==> src/pages/calisma-alanlari.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Content from '~/components/widgets/Content.astro';
+import CallToAction from '~/components/widgets/CallToAction.astro';
+import Note from '~/components/widgets/Note.astro';
+
+const metadata = {
+  title: 'Çalışma Alanları',
+  description:
+    'Karacabey Legal Avukatlık Bürosu faaliyet alanları: şirketler hukuku, uyuşmazlık çözümü, sözleşmeler, iş hukuku, KVKK ve gayrimenkul hukuku.',
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <HeroText
+    tagline="Faaliyet Alanları"
+    title="Çalışma Alanlarımız"
+    subtitle="TBB Reklam Yasağı Yönetmeliği m. 7/1-(d) kapsamında, uzmanlık iddiası taşımaksızın büromuzun faaliyet gösterdiği temel hukuk alanları aşağıda yer almaktadır."
+  />
+
+  <Content
+    id="sirketler"
+    tagline="01"
+    title="Şirketler ve Ticaret Hukuku"
+    items={[
+      {
+        title: 'Kuruluş ve Kurumsal Yönetim',
+        description: 'Anonim ve limited şirket kuruluşları, genel kurul, yönetim kurulu kararları ve esas sözleşme tadilleri.',
+      },
+      {
+        title: 'Pay Devirleri ve Yeniden Yapılandırma',
+        description: 'Hisse devir süreçleri, pay sahipleri sözleşmeleri, birleşme, bölünme ve tür değiştirme işlemleri.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Şirketler ve Ticaret Hukuku' }}
+  />
+
+  <Content
+    id="uyusmazlik"
+    isReversed
+    tagline="02"
+    title="Uyuşmazlık Çözümü ve Tahkim"
+    items={[
+      {
+        title: 'Ticari ve Hukuk Davaları',
+        description: 'Ticari alacak, sözleşmeye aykırılık, haksız rekabet ve şirketler hukuku kaynaklı davaların takibi.',
+      },
+      {
+        title: 'Arabuluculuk ve Tahkim',
+        description: 'Zorunlu ve ihtiyari arabuluculuk süreçleri ile ulusal ve uluslararası tahkim yargılamalarında temsil.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Uyuşmazlık Çözümü ve Tahkim' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Content
+    id="sozlesmeler"
+    tagline="03"
+    title="Sözleşmeler ve Borçlar Hukuku"
+    items={[
+      {
+        title: 'Ticari Sözleşmelerin Hazırlanması',
+        description: 'Hizmet, tedarik, distribütörlük, bayilik, lisans ve gizlilik sözleşmelerinin Türkçe ve İngilizce hazırlanması.',
+      },
+      {
+        title: 'Risk İncelemesi ve Müzakere',
+        description: 'Sözleşmelerin Türk Borçlar Kanunu ve uluslararası ticaret teamülleri yönünden incelenmesi.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Sözleşmeler Hukuku' }}
+  />
+
+  <Content
+    id="is-hukuku"
+    isReversed
+    tagline="04"
+    title="İş ve Sosyal Güvenlik Hukuku"
+    items={[
+      {
+        title: 'İşyeri Uyum Dokümantasyonu',
+        description: 'İş sözleşmeleri, disiplin yönetmelikleri, gizlilik ve rekabet yasağı taahhütlerinin hazırlanması.',
+      },
+      {
+        title: 'İş Uyuşmazlıkları',
+        description: 'Fesih süreçleri, zorunlu arabuluculuk görüşmeleri ve iş mahkemeleri nezdinde temsil.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'İş ve Sosyal Güvenlik Hukuku' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Content
+    id="kvkk"
+    tagline="05"
+    title="Kişisel Verilerin Korunması (KVKK / GDPR)"
+    items={[
+      {
+        title: 'Uyum Süreçleri ve Envanter',
+        description: '6698 sayılı Kanun kapsamında veri işleme envanteri, aydınlatma metinleri, saklama ve imha politikaları.',
+      },
+      {
+        title: 'Yurt Dışına Veri Aktarımı',
+        description: 'KVKK Madde 9 kapsamında standart sözleşmeler ve sınır ötesi veri aktarım dokümantasyonu.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Kişisel Verilerin Korunması Hukuku' }}
+  />
+
+  <Content
+    id="gayrimenkul"
+    isReversed
+    tagline="06"
+    title="Gayrimenkul ve İnşaat Hukuku"
+    items={[
+      {
+        title: 'Kira ve Taşınmaz İşlemleri',
+        description: 'Ticari kira sözleşmeleri, tapu tescil incelemeleri ve taşınmaz alım-satım süreçleri.',
+      },
+      {
+        title: 'İnşaat ve Eser Sözleşmeleri',
+        description: 'Kat karşılığı inşaat ve yüklenici sözleşmelerinin hazırlanması ve uyuşmazlık takibi.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Gayrimenkul ve İnşaat Hukuku' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Note
+    title="Bilgilendirme:"
+    description="Yukarıdaki başlıklar büronun faaliyet alanlarını tanıtıcı niteliktedir; herhangi bir alanda özel uzmanlık iddiası anlamı taşımaz."
+    icon="tabler:scale"
+  />
+
+  <CallToAction
+    title="İletişim"
+    subtitle="Çalışma alanlarımız hakkında genel bilgi almak veya görüşme talep etmek için iletişim sayfamızı ziyaret edebilirsiniz."
+    actions={[{ text: 'İletişime Geç', href: '/iletisim', variant: 'primary' }]}
+  />
+</PageLayout>
+==> src/pages/cerez-politikasi.md <==
+title: Çerez Politikası
+description: Karacabey Legal Avukatlık Bürosu internet sitesi çerez kullanımı hakkında bilgilendirme.
+updatedAt: 'Son Güncelleme: Aralık 2026'
+layout: '~/layouts/MarkdownLayout.astro'
+1. Çerez Kullanım Yaklaşımımız
+Karacabey Legal Avukatlık Bürosu internet sitesinde ziyaretçi gizliliği önceliklendirilmektedir. İnternet sitemizde üçüncü taraf reklam, hedefleme veya pazarlama çerezleri kullanılmamaktadır.
+
+2. Kullanılan Teknik Depolama Unsurları
+Tema Tercihi (localStorage): Açık veya koyu görünüm seçiminizi hatırlamak için yalnızca tarayıcınızda yerel olarak saklanır; sunucuya veya üçüncü taraflara aktarılmaz.
+
+Zorunlu Oturum ve Güvenlik Unsurları: Sitenin güvenli ve doğru biçimde çalışması için kesinlikle gerekli teknik parametreler.
+
+3. Tarayıcı Ayarları
+Tarayıcınızın gizlilik ayarları üzerinden çerezleri ve yerel depolama verilerini dilediğiniz zaman görüntüleyebilir, kısıtlayabilir veya silebilirsiniz.
+==> src/pages/ekibimiz.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Team from '~/components/widgets/Team.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+
+const metadata = {
+  title: 'Ekibimiz',
+  description: 'Karacabey Legal Avukatlık Bürosu avukat kadrosu, baro sicil, mezuniyet ve yabancı dil bilgileri.',
+};
+
+const teamSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  itemListElement: [
+    {
+      '@type': 'Person',
+      name: 'Av. [Ad Soyad]',
+      jobTitle: 'Kurucu Avukat',
+      worksFor: {
+        '@type': 'LegalService',
+        name: 'Karacabey Legal Avukatlık Bürosu',
+      },
+    },
+  ],
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <StructuredData slot="head" schema={teamSchema} />
+
+  <HeroText
+    tagline="Ekibimiz"
+    title="Avukat Kadromuz"
+    subtitle="TBB Reklam Yasağı Yönetmeliği m. 7/1-(d) uyarınca avukatlarımızın kayıtlı olduğu baro, sicil numaraları, mezuniyet ve yabancı dil bilgileri aşağıda yer almaktadır."
+  />
+
+  <Team
+    columns={3}
+    members={[
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Kurucu Avukat · İstanbul Barosu (Sicil No: XXXXX · TBB Sicil No: XXXXX)',
+        bio: 'Üniversite: [Üniversite Adı] Hukuk Fakültesi · Mesleğe Başlama: 20XX · Yabancı Diller: İngilizce.',
+        image: { src: '~/assets/images/default.png', alt: 'Av. [Ad Soyad]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Kıdemli Avukat · İstanbul Barosu (Sicil No: XXXXX · TBB Sicil No: XXXXX)',
+        bio: 'Üniversite: [Üniversite Adı] Hukuk Fakültesi · Mesleğe Başlama: 20XX · Yabancı Diller: İngilizce.',
+        image: { src: '~/assets/images/default.png', alt: 'Av. [Ad Soyad]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Avukat · İstanbul Barosu (Sicil No: XXXXX · TBB Sicil No: XXXXX)',
+        bio: 'Üniversite: [Üniversite Adı] Hukuk Fakültesi · Mesleğe Başlama: 20XX · Yabancı Diller: İngilizce.',
+        image: { src: '~/assets/images/default.png', alt: 'Av. [Ad Soyad]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+    ]}
+  />
+</PageLayout>
+==> src/pages/en/about.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Content from '~/components/widgets/Content.astro';
+import Steps from '~/components/widgets/Steps.astro';
+import Timeline from '~/components/widgets/Timeline.astro';
+import Note from '~/components/widgets/Note.astro';
+
+const metadata = {
+  title: 'About Us',
+  description: 'About Karacabey Legal Law Office, our working methodology, and professional principles.',
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <HeroText
+    tagline="About Us"
+    title="Karacabey Legal Law Office"
+    subtitle="Independent, disciplined, and bilingual legal practice operating under the Turkish Attorneyship Act No. 1136 and the Rules of the Turkish Bar Association."
+  />
+
+  <Content
+    tagline="Our Approach"
+    title="Preventive Legal Counsel and Structured Dispute Management"
+    items={[
+      {
+        title: 'Analytical Assessment',
+        description:
+          'Clarifying the statutory framework and risk exposure at the outset to establish practical legal roadmaps.',
+      },
+      {
+        title: 'Confidentiality & Independence',
+        description:
+          'Strict adherence to professional secrecy, independence, and conflict-of-interest screening.',
+      },
+      {
+        title: 'Bilingual Execution',
+        description:
+          'Seamless Turkish and English legal documentation for domestic and cross-border commercial operations.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Karacabey Legal office interior' }}
+  />
+
+  <Steps
+    title="How We Work"
+    tagline="Methodology"
+    items={[
+      {
+        title: '1. Initial Review & Conflict Check',
+        description: 'Reviewing the matter scope and completing mandatory conflict-of-interest clearance.',
+        icon: 'tabler:file-text',
+      },
+      {
+        title: '2. Engagement & Scope Definition',
+        description: 'Establishing written engagement terms, deliverables, and communication cadence.',
+        icon: 'tabler:file-certificate',
+      },
+      {
+        title: '3. Execution & Regular Reporting',
+        description: 'Carrying out advisory, drafting, or litigation work with transparent status updates.',
+        icon: 'tabler:check',
+      },
+    ]}
+    image={{ src: '~/assets/images/hero-image.png', alt: 'Working methodology' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Steps>
+
+  <Timeline
+    title="Milestones"
+    tagline="History"
+    items={[
+      {
+        date: '20XX',
+        title: 'Foundation',
+        description: 'Karacabey Legal Law Office was established in Istanbul under the Istanbul Bar Association.',
+        icon: 'tabler:scale',
+      },
+      {
+        date: '20XX',
+        title: 'Bilingual Cross-Border Practice',
+        description: 'Expanded bilingual Turkish-English practice supporting international commercial matters and arbitration.',
+        icon: 'tabler:language',
+      },
+    ]}
+  />
+
+  <Note
+    title="Regulatory Notice:"
+    description="Karacabey Legal operates from its registered office in Istanbul in compliance with Turkish Bar Association rules and does not maintain branch or liaison offices."
+    icon="tabler:scale"
+  />
+</PageLayout>
+==> src/pages/en/contact.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Contact from '~/components/widgets/Contact.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+
+const metadata = {
+  title: 'Contact',
+  description: 'Contact Karacabey Legal Law Office in Istanbul: address, phone, email, KEP, and written inquiry form.',
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <HeroText
+    tagline="Contact"
+    title="Contact Our Office"
+    subtitle="Reach our Istanbul office using the contact details below or send a general inquiry via the written form."
+  />
+
+  <Contact
+    id="contact-form"
+    title="Written Inquiry Form"
+    subtitle="Submitting this form is solely for general communication and does not create an attorney-client relationship. Please refrain from transmitting confidential or privileged materials through this form."
+    inputs={[
+      { type: 'text', name: 'fullName', label: 'Full Name', placeholder: 'Your full name', autocomplete: 'name' },
+      { type: 'email', name: 'email', label: 'Email Address', placeholder: 'name@company.com', autocomplete: 'email' },
+      { type: 'tel', name: 'phone', label: 'Telephone (Optional)', placeholder: '+90 (5XX) XXX XX XX', autocomplete: 'tel' },
+      { type: 'text', name: 'subject', label: 'Subject', placeholder: 'Subject of inquiry' },
+    ]}
+    textarea={{
+      label: 'Message',
+      name: 'message',
+      placeholder: 'Please provide a brief overview of your inquiry...',
+      rows: 5,
+    }}
+    disclaimer={{
+      label:
+        'I acknowledge that I have read the <a href="/en/privacy-kvkk" class="underline text-primary">Privacy & KVKK Notice</a> regarding the processing of my contact details.',
+    }}
+    button="Send Message"
+    description="Messages are reviewed during standard business hours (GMT+3)."
+  />
+
+  <Features2
+    title="Office Information"
+    columns={4}
+    items={[
+      {
+        title: 'Office Address',
+        description: '[Street, Building No, Floor/Suite, District, Istanbul, Türkiye]',
+        icon: 'tabler:map-pin',
+      },
+      {
+        title: 'Telephone',
+        description: '+90 (212) XXX XX XX',
+        icon: 'tabler:phone',
+      },
+      {
+        title: 'Email & KEP',
+        description: 'info@karacabey.av.tr · karacabey@hs01.kep.tr',
+        icon: 'tabler:mail',
+      },
+      {
+        title: 'Business Hours',
+        description: 'Monday – Friday · 09:00 – 18:00 (GMT+3)',
+        icon: 'tabler:clock',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Features2>
+</PageLayout>
+==> src/pages/en/cookie-policy.md <==
+title: Cookie Policy
+description: Information regarding cookies and browser storage used on the Karacabey Legal website.
+updatedAt: 'Last Updated: December 2026'
+layout: '~/layouts/MarkdownLayout.astro'
+1. Our Approach to Cookies
+Karacabey Legal prioritizes visitor privacy. This website does not deploy third-party advertising, tracking, or behavioral analytics cookies.
+
+2. Strictly Necessary Technical Storage
+Theme Preference (localStorage): Stored solely on your device to remember your light or dark display preference; never transmitted to third parties.
+
+Essential Operational Parameters: Strictly necessary technical mechanisms required for proper rendering and security.
+
+3. Browser Controls
+You may view, restrict, or clear cookies and local storage at any time via your browser's privacy settings.
+==> src/pages/en/index.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import Hero2 from '~/components/widgets/Hero2.astro';
+import Note from '~/components/widgets/Note.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+import Content from '~/components/widgets/Content.astro';
+import Team from '~/components/widgets/Team.astro';
+import BlogLatestPosts from '~/components/widgets/BlogLatestPosts.astro';
+import FAQs from '~/components/widgets/FAQs.astro';
+import CallToAction from '~/components/widgets/CallToAction.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+
+const metadata = {
+  title: 'Karacabey Legal | Law Office in Istanbul',
+  ignoreTitleTemplate: true,
+  description:
+    'Karacabey Legal is an Istanbul-based law office providing bilingual legal advisory and representation in corporate law, contracts, dispute resolution, and data protection.',
+};
+
+const legalServiceSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'LegalService',
+  name: 'Karacabey Legal Law Office',
+  url: 'https://karacabey.av.tr/en',
+  availableLanguage: ['Turkish', 'English'],
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Istanbul',
+    addressCountry: 'TR',
+  },
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <StructuredData slot="head" schema={legalServiceSchema} />
+
+  <Hero2
+    tagline="Law Office · Istanbul"
+    title="Disciplined Legal Advisory in Corporate Law and Dispute Resolution"
+    subtitle="Karacabey Legal advises and represents domestic and international clients in Turkish and English across corporate governance, commercial contracts, regulatory compliance, and dispute resolution."
+    actions={[
+      { text: 'Practice Areas', href: '/en/practice-areas', variant: 'primary' },
+      { text: 'Contact Details', href: '/en/contact', variant: 'secondary' },
+    ]}
+    image={{
+      src: '~/assets/images/hero-image.png',
+      alt: 'Karacabey Legal Law Office workspace',
+    }}
+  />
+
+  <Note
+    title="Professional Notice:"
+    description="All materials on this website are provided strictly for general informational purposes in compliance with Turkish Bar Association (TBB) regulations and do not constitute legal advice or advertising."
+    icon="tabler:scale"
+  />
+
+  <Features2
+    id="practice-areas"
+    tagline="Areas of Practice"
+    title="Practice Areas"
+    subtitle="An overview of the core areas of Turkish and cross-border law in which our office practices."
+    columns={3}
+    items={[
+      {
+        title: 'Corporate & Commercial Law',
+        description:
+          'Company incorporations, general assembly and board governance, corporate restructurings, and commercial transactions.',
+        icon: 'tabler:building-bank',
+        href: '/en/practice-areas#corporate',
+      },
+      {
+        title: 'Dispute Resolution & Arbitration',
+        description:
+          'Commercial litigation, interim injunctive relief, mediation, and domestic or international arbitration proceedings.',
+        icon: 'tabler:gavel',
+        href: '/en/practice-areas#disputes',
+      },
+      {
+        title: 'Contracts & Obligations',
+        description:
+          'Drafting and review of distribution, agency, service, licensing, joint venture, and cross-border commercial agreements.',
+        icon: 'tabler:file-text',
+        href: '/en/practice-areas#contracts',
+      },
+      {
+        title: 'Employment & Labor Law',
+        description:
+          'Employment agreements, workplace policies, regulatory compliance reviews, and representation in labor disputes.',
+        icon: 'tabler:briefcase',
+        href: '/en/practice-areas#employment',
+      },
+      {
+        title: 'Data Protection (KVKK / GDPR)',
+        description:
+          'Data inventories, privacy notices, cross-border data transfer mechanisms, and compliance programs under Turkish Law No. 6698.',
+        icon: 'tabler:shield-lock',
+        href: '/en/practice-areas#data-protection',
+      },
+      {
+        title: 'Real Estate & Construction Law',
+        description:
+          'Commercial lease agreements, real estate acquisitions, and construction contract advisory and disputes.',
+        icon: 'tabler:building',
+        href: '/en/practice-areas#real-estate',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Features2>
+
+  <Content
+    isReversed
+    tagline="Our Principles"
+    title="Transparent Process and Bilingual Legal Practice"
+    items={[
+      {
+        title: 'Turkish & English Documentation',
+        description:
+          'Consistent bilingual drafting and reporting tailored for international businesses operating in or with Türkiye.',
+        icon: 'tabler:language',
+      },
+      {
+        title: 'Adherence to Professional Ethics',
+        description:
+          'Strict confidentiality, independence, conflict checks, and structured matter reporting at every stage.',
+        icon: 'tabler:shield-check',
+      },
+      {
+        title: 'Continuous Regulatory Monitoring',
+        description:
+          'Systematic tracking of legislative developments and case law affecting corporate and commercial operations.',
+        icon: 'tabler:book',
+      },
+    ]}
+    image={{
+      src: '~/assets/images/default.png',
+      alt: 'Karacabey Legal law library',
+    }}
+  />
+
+  <Team
+    id="team"
+    tagline="Our Team"
+    title="Attorneys"
+    subtitle="Bar registrations, academic backgrounds, and working languages of our attorneys."
+    columns={3}
+    members={[
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Founding Attorney · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'LL.B., [University Name] Faculty of Law. Admitted: 20XX. Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Founding Attorney portrait' },
+      },
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Senior Associate · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'LL.B., [University Name] Faculty of Law. Admitted: 20XX. Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Senior Associate portrait' },
+      },
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Associate · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'LL.B., [University Name] Faculty of Law. Admitted: 20XX. Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Associate portrait' },
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Team>
+
+  <BlogLatestPosts
+    lang="en"
+    title="Legal Publications & Briefings"
+    information="General legal notes and legislative updates prepared by our team."
+    count={3}
+    linkText="View all publications"
+    linkUrl="/en/publications"
+  />
+
+  <FAQs
+    title="Frequently Asked Questions"
+    tagline="Information"
+    schema={true}
+    items={[
+      {
+        title: 'Does submitting a message through the contact form create an attorney-client relationship?',
+        description:
+          'No. Sending an inquiry via our website or email does not establish an attorney-client relationship unless formally agreed in writing following a conflict check.',
+      },
+      {
+        title: 'In which languages does Karacabey Legal operate?',
+        description:
+          'Our office conducts legal advisory, contract drafting, and client communication in both Turkish and English.',
+      },
+      {
+        title: 'Are the articles in the Publications section considered legal advice?',
+        description:
+          'No. All briefing notes are published for general informational purposes only and should not be relied upon as formal legal advice for specific matters.',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </FAQs>
+
+  <CallToAction
+    title="Contact & Office Inquiries"
+    subtitle="Find our Istanbul office address, telephone, registered electronic mail (KEP), and written inquiry form."
+    actions={[{ text: 'Contact Page', href: '/en/contact', variant: 'primary' }]}
+  />
+</PageLayout>
+==> src/pages/en/legal-notice.md <==
+title: Legal Notice & Imprint
+description: Regulatory imprint and disclaimer of Karacabey Legal Law Office under Turkish Attorneyship Act No. 1136 and TBB regulations.
+updatedAt: 'Last Updated: December 2026'
+layout: '~/layouts/MarkdownLayout.astro'
+1. Regulatory Imprint
+Office Name: Karacabey Legal Avukatlık Bürosu
+
+Founding Attorney: Atty. [Full Name]
+
+Bar Registration: Istanbul Bar Association — Reg. No: [XXXXX] / TBB Reg. No: [XXXXX]
+
+Address: [Full Office Address, Istanbul, Türkiye]
+
+Telephone: +90 (212) XXX XX XX
+
+Email: info@karacabey.av.tr
+
+KEP: [karacabey@hs01.kep.tr]
+
+2. Informational Purpose Only
+This website has been prepared strictly for general informational purposes in accordance with Turkish Attorneyship Act No. 1136 and the Turkish Bar Association (TBB) Advertising Prohibition Regulation. Nothing contained herein constitutes legal advice, solicitation, or advertising.
+
+3. No Attorney-Client Relationship
+Accessing this website or communicating with our office through its contact channels does not create an attorney-client relationship. Any engagement requires a written agreement and formal conflict clearance.
+==> src/pages/en/practice-areas.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Content from '~/components/widgets/Content.astro';
+import CallToAction from '~/components/widgets/CallToAction.astro';
+import Note from '~/components/widgets/Note.astro';
+
+const metadata = {
+  title: 'Practice Areas',
+  description:
+    'Practice areas of Karacabey Legal Law Office: corporate law, dispute resolution, contracts, employment, KVKK/GDPR data protection, and real estate.',
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <HeroText
+    tagline="Areas of Practice"
+    title="Practice Areas"
+    subtitle="Pursuant to Article 7/1-(d) of the Turkish Bar Association Advertising Prohibition Regulation, the following outlines our office's areas of activity without implying official specialization."
+  />
+
+  <Content
+    id="corporate"
+    tagline="01"
+    title="Corporate & Commercial Law"
+    items={[
+      {
+        title: 'Incorporation & Corporate Governance',
+        description:
+          'Formation of joint-stock and limited liability companies, general assemblies, board resolutions, and articles of association.',
+      },
+      {
+        title: 'Share Transfers & Restructurings',
+        description:
+          'Share transfer documentation, shareholders agreements, mergers, spin-offs, and corporate conversions.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Corporate and Commercial Law' }}
+  />
+
+  <Content
+    id="disputes"
+    isReversed
+    tagline="02"
+    title="Dispute Resolution & Arbitration"
+    items={[
+      {
+        title: 'Commercial Litigation',
+        description:
+          'Representation before Turkish commercial and civil courts in contractual, corporate, and unfair competition disputes.',
+      },
+      {
+        title: 'Mediation & Arbitration',
+        description:
+          'Mandatory and voluntary mediation proceedings alongside domestic and international commercial arbitration.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Dispute Resolution and Arbitration' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Content
+    id="contracts"
+    tagline="03"
+    title="Contracts & Obligations"
+    items={[
+      {
+        title: 'Commercial Contract Drafting',
+        description:
+          'Bilingual drafting of service, supply, distribution, agency, licensing, and non-disclosure agreements.',
+      },
+      {
+        title: 'Contract Risk Review & Negotiation',
+        description:
+          'Alignment of commercial agreements with the Turkish Code of Obligations and international business standards.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Contracts and Obligations' }}
+  />
+
+  <Content
+    id="employment"
+    isReversed
+    tagline="04"
+    title="Employment & Labor Law"
+    items={[
+      {
+        title: 'Workplace Documentation',
+        description:
+          'Employment agreements, internal regulations, confidentiality undertakings, and non-compete clauses.',
+      },
+      {
+        title: 'Employment Disputes',
+        description:
+          'Termination procedures, mandatory mediation, and representation before Turkish labor courts.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Employment and Labor Law' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Content
+    id="data-protection"
+    tagline="05"
+    title="Data Protection (KVKK / GDPR)"
+    items={[
+      {
+        title: 'Compliance & Data Inventories',
+        description:
+          'Processing inventories, privacy notices, retention and destruction policies under Turkish Law No. 6698 (KVKK).',
+      },
+      {
+        title: 'Cross-Border Data Transfers',
+        description:
+          'Standard contractual clauses and international data transfer documentation under amended KVKK Article 9.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Data Protection Law' }}
+  />
+
+  <Content
+    id="real-estate"
+    isReversed
+    tagline="06"
+    title="Real Estate & Construction Law"
+    items={[
+      {
+        title: 'Leases & Property Transactions',
+        description: 'Commercial lease drafting, title deed due diligence, and real estate acquisition processes.',
+      },
+      {
+        title: 'Construction Agreements',
+        description: 'Contractor and development agreements as well as construction-related dispute representation.',
+      },
+    ]}
+    image={{ src: '~/assets/images/default.png', alt: 'Real Estate and Construction Law' }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Content>
+
+  <Note
+    title="Notice:"
+    description="The areas listed above are descriptive of our office's practice and do not represent any claim of exclusive specialization."
+    icon="tabler:scale"
+  />
+
+  <CallToAction
+    title="Contact"
+    subtitle="Visit our contact page for office details or to submit a general inquiry."
+    actions={[{ text: 'Contact Us', href: '/en/contact', variant: 'primary' }]}
+  />
+</PageLayout>
+==> src/pages/en/privacy-kvkk.md <==
+title: Privacy & Data Protection Notice (KVKK / GDPR)
+description: Privacy and personal data processing notice of Karacabey Legal Law Office under Turkish Law No. 6698 (KVKK) and applicable international standards.
+updatedAt: 'Last Updated: December 2026'
+layout: '~/layouts/MarkdownLayout.astro'
+1. Data Controller
+Pursuant to the Turkish Personal Data Protection Law No. 6698 ("KVKK"), your personal data is processed by Karacabey Legal Law Office ("Office") acting as data controller.
+
+Address: [Full Office Address, Istanbul, Türkiye]
+
+Email: info@karacabey.av.tr
+
+KEP: [karacabey@hs01.kep.tr]
+
+2. Categories of Personal Data Processed
+When you contact our office through this website or via email, we may process your name, email address, telephone number, the subject and contents of your inquiry, and technical access timestamps.
+
+3. Purposes and Legal Grounds
+Personal data is processed strictly to respond to your inquiries, manage communication, and ensure information security on the legal grounds of establishment, exercise, or protection of a legal right and legitimate interests of the data controller under Article 5 of the KVKK (and corresponding GDPR principles where applicable).
+
+4. Retention and Data Subject Rights
+Personal data is retained only for the period required by the processing purpose and statutory limitation periods, and is securely deleted, destroyed, or anonymized thereafter. You may exercise your rights under Article 11 of the KVKK—including access, rectification, and erasure requests—by contacting us via the channels above.
+==> src/pages/en/team.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Team from '~/components/widgets/Team.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+
+const metadata = {
+  title: 'Team',
+  description: 'Attorneys at Karacabey Legal Law Office, including bar registrations, education, and languages.',
+};
+
+const teamSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  itemListElement: [
+    {
+      '@type': 'Person',
+      name: 'Atty. [Full Name]',
+      jobTitle: 'Founding Attorney',
+      worksFor: {
+        '@type': 'LegalService',
+        name: 'Karacabey Legal Law Office',
+      },
+    },
+  ],
+};
+---
+
+<PageLayout metadata={metadata} lang="en">
+  <StructuredData slot="head" schema={teamSchema} />
+
+  <HeroText
+    tagline="Our Team"
+    title="Attorneys"
+    subtitle="Bar registrations, academic credentials, and working languages of our attorneys in accordance with Turkish Bar Association regulations."
+  />
+
+  <Team
+    columns={3}
+    members={[
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Founding Attorney · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'Education: [University Name] Faculty of Law · Admitted: 20XX · Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Atty. [Full Name]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Senior Associate · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'Education: [University Name] Faculty of Law · Admitted: 20XX · Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Atty. [Full Name]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+      {
+        name: 'Atty. [Full Name]',
+        role: 'Associate · Istanbul Bar Association (Reg. No: XXXXX · TBB: XXXXX)',
+        bio: 'Education: [University Name] Faculty of Law · Admitted: 20XX · Languages: Turkish, English.',
+        image: { src: '~/assets/images/default.png', alt: 'Atty. [Full Name]' },
+        socials: [{ icon: 'tabler:brand-linkedin', href: 'https://www.linkedin.com/' }],
+      },
+    ]}
+  />
+</PageLayout>
+==> src/pages/hakkimizda.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Content from '~/components/widgets/Content.astro';
+import Steps from '~/components/widgets/Steps.astro';
+import Timeline from '~/components/widgets/Timeline.astro';
+import Note from '~/components/widgets/Note.astro';
+
+const metadata = {
+  title: 'Hakkımızda',
+  description: 'Karacabey Legal Avukatlık Bürosu çalışma yaklaşımı, kurumsal ilkeleri ve mesleki standartları.',
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <HeroText
+    tagline="Hakkımızda"
+    title="Karacabey Legal Avukatlık Bürosu"
+    subtitle="1136 sayılı Avukatlık Kanunu ve meslek kuralları çerçevesinde bağımsız, özenli ve çift dilli hukuki temsil."
+  />
+
+  <Content
+    tagline="Kurumsal Yaklaşım"
+    title="Önleyici Hukuk ve Sistematik Uyuşmazlık Yönetimi"
+    items={[
+      {
+        title: 'Analitik Değerlendirme',
+        description:
+          'Hukuki süreçlerin başında risk ve mevzuat çerçevesinin netleştirilmesi ve uygulanabilir yol haritalarının oluşturulması.',
+      },
+      {
+        title: 'Gizlilik ve Bağımsızlık',
+        description:
+          'Müvekkil bilgilerinin korunması, mesleki sır saklama yükümlülüğü ve çıkar çatışması denetimi.',
+      },
+      {
+        title: 'Çift Dilli İletişim',
+        description:
+          'Yurt içi ve yurt dışı paydaşlarla yürütülen işlemlerde Türkçe ve İngilizce dokümantasyon bütünlüğü.',
+      },
+    ]}
+    image={{
+      src: '~/assets/images/default.png',
+      alt: 'Karacabey Legal ofis içi',
+    }}
+  />
+
+  <Steps
+    title="Çalışma Sürecimiz"
+    tagline="Metodoloji"
+    items={[
+      {
+        title: '1. Ön Değerlendirme ve Kapsam Belirleme',
+        description: 'Hukuki konunun ve ilgili belgelerin incelenerek çıkar çatışması kontrolünün yapılması.',
+        icon: 'tabler:file-text',
+      },
+      {
+        title: '2. Vekâlet ve Çalışma Planı',
+        description: 'Kapsam, iletişim takvimi ve raporlama esaslarının yazılı olarak belirlenmesi.',
+        icon: 'tabler:file-certificate',
+      },
+      {
+        title: '3. Süreç Takibi ve Düzenli Raporlama',
+        description: 'Sözleşme, danışmanlık veya dava aşamalarının şeffaf biçimde yürütülmesi.',
+        icon: 'tabler:check',
+      },
+    ]}
+    image={{
+      src: '~/assets/images/hero-image.png',
+      alt: 'Çalışma süreci',
+    }}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Steps>
+
+  <Timeline
+    title="Büro Kronolojisi"
+    tagline="Geçmişimiz"
+    items={[
+      {
+        date: '20XX',
+        title: 'Kuruluş',
+        description: 'Karacabey Legal Avukatlık Bürosu İstanbul Barosu bünyesinde faaliyetlerine başlamıştır.',
+        icon: 'tabler:scale',
+      },
+      {
+        date: '20XX',
+        title: 'Çift Dilli Kurumsal Uygulama',
+        description: 'Uluslararası ticari sözleşmeler ve sınır ötesi uyuşmazlıklarda Türkçe-İngilizce çalışma altyapısı genişletilmiştir.',
+        icon: 'tabler:language',
+      },
+    ]}
+  />
+
+  <Note
+    title="Yasal Bilgilendirme:"
+    description="Büromuz Türkiye Barolar Birliği ve İstanbul Barosu meslek kurallarına tabidir; şube veya irtibat bürosu yapılanması bulunmamaktadır."
+    icon="tabler:scale"
+  />
+</PageLayout>
+==> src/pages/iletisim.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import HeroText from '~/components/widgets/HeroText.astro';
+import Contact from '~/components/widgets/Contact.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+
+const metadata = {
+  title: 'İletişim',
+  description: 'Karacabey Legal Avukatlık Bürosu adres, telefon, e-posta, KEP bilgileri ve iletişim formu.',
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <HeroText
+    tagline="İletişim"
+    title="Büromuzla İletişime Geçin"
+    subtitle="Adres, telefon, KEP ve e-posta bilgilerimize aşağıdan ulaşabilir; ön bilgilendirme taleplerinizi form aracılığıyla iletebilirsiniz."
+  />
+
+  <Contact
+    id="iletisim-formu"
+    title="Yazılı İletişim Formu"
+    subtitle="Bu form aracılığıyla iletilen mesajlar yalnızca iletişim amaçlı olup vekâlet ilişkisi tesis etmez. Gizli veya dava dosyasına ilişkin özel nitelikli belgeleri lütfen bu form üzerinden paylaşmayınız."
+    inputs={[
+      { type: 'text', name: 'fullName', label: 'Ad Soyad', placeholder: 'Adınız ve soyadınız', autocomplete: 'name' },
+      { type: 'email', name: 'email', label: 'E-posta Adresi', placeholder: 'ornek@sirket.com', autocomplete: 'email' },
+      { type: 'tel', name: 'phone', label: 'Telefon (İsteğe Bağlı)', placeholder: '+90 (5XX) XXX XX XX', autocomplete: 'tel' },
+      { type: 'text', name: 'subject', label: 'Konu', placeholder: 'İletişim konusu' },
+    ]}
+    textarea={{
+      label: 'Mesajınız',
+      name: 'message',
+      placeholder: 'Talebinizi kısaca özetleyiniz...',
+      rows: 5,
+    }}
+    disclaimer={{
+      label:
+        'Kişisel verilerimin iletişim talebimin değerlendirilmesi amacıyla işlenmesine ilişkin <a href="/kvkk" class="underline text-primary">KVKK Aydınlatma Metni</a>\'ni okudum ve anladım.',
+    }}
+    button="Mesaj Gönder"
+    description="Mesajınız mesai saatleri içerisinde incelenerek en kısa sürede dönüş yapılacaktır."
+  />
+
+  <Features2
+    title="Büro İletişim Bilgileri"
+    columns={4}
+    items={[
+      {
+        title: 'Büro Adresi',
+        description: '[Mahalle, Cadde, No, Kat/Daire, İlçe / İstanbul]',
+        icon: 'tabler:map-pin',
+      },
+      {
+        title: 'Telefon',
+        description: '+90 (212) XXX XX XX',
+        icon: 'tabler:phone',
+      },
+      {
+        title: 'E-posta ve KEP',
+        description: 'info@karacabey.av.tr · karacabey@hs01.kep.tr',
+        icon: 'tabler:mail',
+      },
+      {
+        title: 'Çalışma Saatleri',
+        description: 'Pazartesi – Cuma · 09:00 – 18:00',
+        icon: 'tabler:clock',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Features2>
+</PageLayout>
+==> src/pages/index.astro <==
+---
+import PageLayout from '~/layouts/PageLayout.astro';
+import Hero2 from '~/components/widgets/Hero2.astro';
+import Note from '~/components/widgets/Note.astro';
+import Features2 from '~/components/widgets/Features2.astro';
+import Content from '~/components/widgets/Content.astro';
+import Team from '~/components/widgets/Team.astro';
+import BlogLatestPosts from '~/components/widgets/BlogLatestPosts.astro';
+import FAQs from '~/components/widgets/FAQs.astro';
+import CallToAction from '~/components/widgets/CallToAction.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+
+const metadata = {
+  title: 'Karacabey Legal | Avukatlık Bürosu',
+  ignoreTitleTemplate: true,
+  description:
+    'Karacabey Legal Avukatlık Bürosu; şirketler hukuku, sözleşmeler, uyuşmazlık çözümü ve KVKK uyum süreçlerinde Türkçe ve İngilizce hukuki faaliyet yürütmektedir.',
+};
+
+const legalServiceSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'LegalService',
+  name: 'Karacabey Legal Avukatlık Bürosu',
+  url: 'https://karacabey.av.tr',
+  availableLanguage: ['Turkish', 'English'],
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'İstanbul',
+    addressCountry: 'TR',
+  },
+};
+---
+
+<PageLayout metadata={metadata} lang="tr">
+  <StructuredData slot="head" schema={legalServiceSchema} />
+
+  <Hero2
+    tagline="Avukatlık Bürosu · İstanbul"
+    title="Kurumsal Hukuk ve Uyuşmazlık Çözümünde Disiplinli Yaklaşım"
+    subtitle="Karacabey Legal; ticaret, şirketler, sözleşmeler ve uyuşmazlık yönetimi alanlarında yerli ve uluslararası müvekkillere Türkçe ve İngilizce hukuki danışmanlık ve temsil faaliyetleri yürütmektedir."
+    actions={[
+      { text: 'Çalışma Alanları', href: '/calisma-alanlari', variant: 'primary' },
+      { text: 'İletişim Bilgileri', href: '/iletisim', variant: 'secondary' },
+    ]}
+    image={{
+      src: '~/assets/images/hero-image.png', // TODO: ~/assets/images/karacabey-office.jpg ile değiştirin
+      alt: 'Karacabey Legal Avukatlık Bürosu çalışma alanı',
+    }}
+  />
+
+  <Note
+    title="Mesleki Bilgilendirme:"
+    description="Bu internet sitesinde yer alan içerikler 1136 sayılı Avukatlık Kanunu ve TBB Reklam Yasağı Yönetmeliği uyarınca yalnızca genel bilgilendirme amaçlıdır; hukuki görüş veya reklam niteliği taşımaz."
+    icon="tabler:scale"
+  />
+
+  <Features2
+    id="calisma-alanlari"
+    tagline="Faaliyet Alanları"
+    title="Çalışma Alanlarımız"
+    subtitle="Büromuzun mesleki faaliyet yürüttüğü temel hukuk dalları aşağıda özetlenmiştir."
+    columns={3}
+    items={[
+      {
+        title: 'Şirketler ve Ticaret Hukuku',
+        description:
+          'Şirket kuruluşları, genel kurul ve yönetim kurulu süreçleri, esas sözleşme değişiklikleri ve kurumsal yönetim.',
+        icon: 'tabler:building-bank',
+        href: '/calisma-alanlari#sirketler',
+      },
+      {
+        title: 'Uyuşmazlık Çözümü ve Tahkim',
+        description:
+          'Ticari davalar, ihtiyati tedbir süreçleri, arabuluculuk görüşmeleri ile ulusal ve uluslararası tahkim yargılamaları.',
+        icon: 'tabler:gavel',
+        href: '/calisma-alanlari#uyusmazlik',
+      },
+      {
+        title: 'Sözleşmeler ve Borçlar Hukuku',
+        description:
+          'Distribütörlük, bayilik, hizmet, lisans, ortak girişim ve uluslararası ticari sözleşmelerin hazırlanması ve incelenmesi.',
+        icon: 'tabler:file-text',
+        href: '/calisma-alanlari#sozlesmeler',
+      },
+      {
+        title: 'İş ve Sosyal Güvenlik Hukuku',
+        description:
+          'İş sözleşmeleri, işyeri iç yönetmelikleri, uyum incelemeleri ve iş uyuşmazlıklarında temsil süreçleri.',
+        icon: 'tabler:briefcase',
+        href: '/calisma-alanlari#is-hukuku',
+      },
+      {
+        title: 'Kişisel Verilerin Korunması (KVKK)',
+        description:
+          'Veri işleme envanteri, aydınlatma metinleri, yurt dışına aktarım dokümantasyonu ve KVKK / GDPR uyum süreçleri.',
+        icon: 'tabler:shield-lock',
+        href: '/calisma-alanlari#kvkk',
+      },
+      {
+        title: 'Gayrimenkul ve İnşaat Hukuku',
+        description:
+          'Ticari kira sözleşmeleri, taşınmaz devir süreçleri ve inşaat sözleşmelerinden doğan uyuşmazlıkların takibi.',
+        icon: 'tabler:building',
+        href: '/calisma-alanlari#gayrimenkul',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Features2>
+
+  <Content
+    isReversed
+    tagline="Çalışma İlkelerimiz"
+    title="Şeffaf Süreç ve Çift Dilli Hukuki Temsil"
+    items={[
+      {
+        title: 'Türkçe ve İngilizce Dokümantasyon',
+        description:
+          'Sınır ötesi ticari ilişkilerde ve kurumsal süreçlerde her iki dilde tutarlı sözleşme ve yazılı bilgilendirme.',
+        icon: 'tabler:language',
+      },
+      {
+        title: 'Meslek Kurallarına Bağlılık',
+        description:
+          'Sır saklama, bağımsızlık ve özen yükümlülüğü çerçevesinde disiplinli dosya takibi ve düzenli raporlama.',
+        icon: 'tabler:shield-check',
+      },
+      {
+        title: 'Mevzuat ve İçtihat Takibi',
+        description:
+          'Değişen düzenlemeler ile güncel yargı kararlarının ticari ve kurumsal süreçlere etkisinin sistematik analizi.',
+        icon: 'tabler:book',
+      },
+    ]}
+    image={{
+      src: '~/assets/images/default.png', // TODO: ~/assets/images/karacabey-library.jpg ile değiştirin
+      alt: 'Karacabey Legal hukuk kitaplığı',
+    }}
+  />
+
+  <Team
+    id="ekibimiz"
+    tagline="Ekibimiz"
+    title="Avukatlarımız"
+    subtitle="Büromuzda görev yapan avukatların baro kayıt, eğitim ve yabancı dil bilgilerine aşağıdan ulaşabilirsiniz."
+    columns={3}
+    members={[
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Kurucu Avukat · İstanbul Barosu (Sicil: XXXXX · TBB: XXXXX)',
+        bio: 'Hukuk Fakültesi mezunu. Mesleğe başlangıç: 20XX. Yabancı diller: İngilizce.',
+        image: {
+          src: '~/assets/images/default.png', // TODO: ~/assets/images/team-1.jpg ile değiştirin
+          alt: 'Kurucu Avukat portresi',
+        },
+      },
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Kıdemli Avukat · İstanbul Barosu (Sicil: XXXXX · TBB: XXXXX)',
+        bio: 'Hukuk Fakültesi mezunu. Mesleğe başlangıç: 20XX. Yabancı diller: İngilizce.',
+        image: {
+          src: '~/assets/images/default.png', // TODO: ~/assets/images/team-2.jpg ile değiştirin
+          alt: 'Kıdemli Avukat portresi',
+        },
+      },
+      {
+        name: 'Av. [Ad Soyad]',
+        role: 'Avukat · İstanbul Barosu (Sicil: XXXXX · TBB: XXXXX)',
+        bio: 'Hukuk Fakültesi mezunu. Mesleğe başlangıç: 20XX. Yabancı diller: İngilizce.',
+        image: {
+          src: '~/assets/images/default.png', // TODO: ~/assets/images/team-3.jpg ile değiştirin
+          alt: 'Avukat portresi',
+        },
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </Team>
+
+  <BlogLatestPosts
+    lang="tr"
+    title="Hukuki Yayınlar ve Bilgi Notları"
+    information="Mevzuat değişiklikleri ve yargı kararlarına ilişkin genel bilgilendirme metinlerimiz."
+    count={3}
+    linkText="Tüm yayınları görüntüle"
+    linkUrl="/yayinlar"
+  />
+
+  <FAQs
+    title="Sıkça Sorulan Sorular"
+    tagline="Bilgilendirme"
+    schema={true}
+    items={[
+      {
+        title: 'Web sitesindeki iletişim formu aracılığıyla gönderilen mesajlar vekâlet ilişkisi kurar mı?',
+        description:
+          'Hayır. İletişim kanallarımız üzerinden iletilen ön bilgilendirme mesajları tek başına avukat-müvekkil (vekâlet) ilişkisi tesis etmez.',
+      },
+      {
+        title: 'Büronuzda hangi dillerde hukuki destek yürütülmektedir?',
+        description:
+          'Karacabey Legal bünyesinde Türkçe ve İngilizce dillerinde sözleşme incelemesi, yazılı bilgilendirme ve temsil süreçleri yürütülmektedir.',
+      },
+      {
+        title: 'Yayınlar bölümündeki makaleler hukuki mütalaa yerine geçer mi?',
+        description:
+          'Hayır. Yayınlar bölümünde paylaşılan tüm metinler genel bilgilendirme ve akademik değerlendirme amaçlıdır; her somut uyuşmazlık kendi koşullarına göre ayrıca değerlendirilmelidir.',
+      },
+    ]}
+  >
+    <Fragment slot="bg">
+      <div class="absolute inset-0 bg-[#F3F1EC] dark:bg-slate-900/40"></div>
+    </Fragment>
+  </FAQs>
+
+  <CallToAction
+    title="İletişim ve Görüşme Talebi"
+    subtitle="Büromuzun adres, telefon, KEP bilgilerine ve yazılı iletişim formuna iletişim sayfamızdan ulaşabilirsiniz."
+    actions={[{ text: 'İletişim Sayfası', href: '/iletisim', variant: 'primary' }]}
+  />
+</PageLayout>
+==> src/pages/kvkk.md <==
+title: Kişisel Verilerin Korunması Aydınlatma Metni
+description: 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında Karacabey Legal Avukatlık Bürosu web sitesi aydınlatma metni.
+updatedAt: 'Son Güncelleme: Aralık 2026'
+layout: '~/layouts/MarkdownLayout.astro'
+1. Veri Sorumlusu
+6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca, kişisel verileriniz veri sorumlusu sıfatıyla Karacabey Legal Avukatlık Bürosu ("Büro") tarafından aşağıda açıklanan kapsamda işlenebilecektir.
+
+Adres: [Büro Açık Adresi, İstanbul]
+
+E-posta: info@karacabey.av.tr
+
+KEP: [karacabey@hs01.kep.tr]
+
+2. İşlenen Kişisel Veri Kategorileri
+İnternet sitemizde yer alan iletişim formu veya e-posta kanalları aracılığıyla tarafımıza ulaşmanız halinde aşağıdaki veriler işlenmektedir:
+
+Kimlik Bilgileri: Ad, soyad.
+
+İletişim Bilgileri: E-posta adresi, telefon numarası.
+
+Talep / Mesaj Bilgileri: İletişim konusu ve mesaj metninde tarafınızca paylaşılan bilgiler.
+
+İşlem Güvenliği Bilgileri: Erişim kayıtları ve form gönderim zaman damgası.
+
+3. İşleme Amaçları ve Hukuki Sebepler
+Kişisel verileriniz; iletişim taleplerinizin yanıtlanması, randevu süreçlerinin yürütülmesi ve bilgi güvenliğinin sağlanması amaçlarıyla KVKK'nın 5. maddesinde öngörülen "bir hakkın tesisi, kullanılması veya korunması için veri işlemenin zorunlu olması" ve "ilgili kişinin temel hak ve özgürlüklerine zarar vermemek kaydıyla, veri sorumlusunun meşru menfaatleri için veri işlenmesinin zorunlu olması" hukuki sebeplerine dayanılarak işlenmektedir.
+
+4. Saklama Süresi ve İmha
+Kişisel verileriniz, işleme amacının gerektirdiği süre boyunca ve ilgili mevzuatta öngörülen zamanaşımı süreleriyle sınırlı olarak muhafaza edilmekte; sürenin sona ermesiyle birlikte veri saklama ve imha politikamıza uygun şekilde silinmekte, yok edilmekte veya anonim hâle getirilmektedir.
+
+5. KVKK Madde 11 Kapsamındaki Haklarınız
+KVKK'nın 11. maddesi uyarınca kişisel verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya silinmesini isteme ve kanuna aykırı işleme nedeniyle zararın giderilmesini talep etme haklarına sahipsiniz. Başvurularınızı yazılı olarak büro adresimize veya KEP / e-posta adresimiz üzerinden iletebilirsiniz.
+==> src/pages/rss.xml.ts <==
+import { getRssString } from '@astrojs/rss';
+
+import { SITE, METADATA, APP_BLOG, I18N } from 'astrowind:config';
+import { fetchPosts } from '~/utils/blog';
+import { getPermalink } from '~/utils/permalinks';
+
+// The feed is generated from the build-time content collection, so keep it
+// prerendered even if the project opts into on-demand rendering.
+export const prerender = true;
+
+export const GET = async () => {
+  if (!APP_BLOG.isEnabled) {
+    return new Response(null, {
+      status: 404,
+      statusText: 'Not found',
+    });
+  }
+
+  const posts = await fetchPosts();
+
+  const rss = await getRssString({
+    title: `${SITE.name}’s Blog`,
+    description: METADATA?.description || '',
+    site: import.meta.env.SITE,
+
+    items: posts.map((post) => ({
+      link: getPermalink(post.permalink, 'post'),
+      title: post.title,
+      description: post.excerpt,
+      pubDate: post.publishDate,
+      ...(post.author ? { author: post.author } : {}),
+      categories: [...(post.category ? [post.category.title] : []), ...(post.tags ?? []).map((tag) => tag.title)],
+    })),
+
+    trailingSlash: SITE.trailingSlash,
+    xmlns: { atom: 'http://www.w3.org/2005/Atom' },
+    customData: [
+      `<language>${I18N?.language || 'en'}</language>`,
+      `<lastBuildDate>${new Date().toUTCString()}</lastBuildDate>`,
+      `<atom:link href="${new URL(getPermalink('rss.xml', 'asset'), import.meta.env.SITE)}" rel="self" type="application/rss+xml" />`,
+    ].join(''),
+  });
+
+  return new Response(rss, {
+    headers: {
+      'Content-Type': 'application/xml',
+    },
+  });
+};
+
+==> src/pages/yasal-uyari.md <==
+title: Yasal Uyarı ve Künye
+description: 1136 sayılı Avukatlık Kanunu ve Türkiye Barolar Birliği Reklam Yasağı Yönetmeliği kapsamında yasal uyarı ve büro künyesi.
+updatedAt: 'Son Güncelleme: Aralık 2026'
+layout: '~/layouts/MarkdownLayout.astro'
+1. Büro Künyesi
+Büro Unvanı: Karacabey Legal Avukatlık Bürosu
+
+Kurucu Avukat: Av. [Ad Soyad]
+
+Kayıtlı Olduğu Baro ve Sicil No: İstanbul Barosu — Sicil No: [XXXXX] / TBB Sicil No: [XXXXX]
+
+Adres: [Büro Açık Adresi, İstanbul]
+
+Telefon: +90 (212) XXX XX XX
+
+E-posta: info@karacabey.av.tr
+
+KEP Adresi: [karacabey@hs01.kep.tr]
+
+2. TBB Reklam Yasağı Yönetmeliği Uyarınca Bilgilendirme
+Bu internet sitesi, 1136 sayılı Avukatlık Kanunu ve Türkiye Barolar Birliği Reklam Yasağı Yönetmeliği hükümlerine uygun olarak yalnızca genel bilgilendirme amacıyla hazırlanmıştır. Sitede yer alan hiçbir bilgi, yazı veya açıklama reklam, iş sağlama veya hukuki mütalaa niteliği taşımaz.
+
+3. Vekâlet İlişkisi ve Sorumluluk Sınırı
+Bu internet sitesinin ziyaret edilmesi veya iletişim kanalları üzerinden büromuza bilgi iletilmesi, ziyaretçi ile Karacabey Legal Avukatlık Bürosu arasında avukat-müvekkil (vekâlet) ilişkisi kurmaz. Yayınlanan bilgi notları genel mevzuat bilgisi sunmakta olup somut uyuşmazlıklar bakımından doğrudan uygulanması sonucu doğabilecek zararlardan büromuz sorumlu tutulamaz.
+
+4. Fikri Mülkiyet
+Bu sitede yer alan tüm hukuki metinlerin ve görsellerin fikri mülkiyet hakları Karacabey Legal Avukatlık Bürosu'na aittir; kaynak gösterilmeksizin veya yazılı izin alınmaksızın çoğaltılamaz ve yayımlanamaz.
+==> src/utils/blog.ts <==
+import type { PaginateFunction } from 'astro';
+import { getCollection, render } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import type { Post, Taxonomy } from '~/types';
+import type { Lang } from '~/i18n/routes';
+import { APP_BLOG } from 'astrowind:config';
+import { cleanSlug, CATEGORY_BASE, TAG_BASE } from './permalinks';
+
+const getLangFromEntryId = (id: string): Lang => (id.startsWith('en/') ? 'en' : 'tr');
+
+const getSlugFromEntryId = (id: string): string => cleanSlug(id.replace(/^(tr|en)\//, ''));
+
+const generateLocalizedPermalink = (lang: Lang, slug: string): string => {
+  return lang === 'en' ? `en/publications/${slug}` : `yayinlar/${slug}`;
+};
+
+const getNormalizedPost = async (post: CollectionEntry<'post'>): Promise<Post> => {
+  const { id, data } = post;
+  const { Content, remarkPluginFrontmatter } = await render(post);
+
+  const {
+    publishDate: rawPublishDate = new Date(),
+    updateDate: rawUpdateDate,
+    title,
+    translationKey,
+    excerpt,
+    image,
+    imageAlt,
+    tags: rawTags = [],
+    category: rawCategory,
+    author,
+    draft = false,
+    metadata = {},
+  } = data;
+
+  const lang = getLangFromEntryId(id);
+  const slug = getSlugFromEntryId(id);
+  const publishDate = new Date(rawPublishDate);
+  const updateDate = rawUpdateDate ? new Date(rawUpdateDate) : undefined;
+
+  const category = rawCategory
+    ? {
+        slug: cleanSlug(rawCategory),
+        title: rawCategory,
+      }
+    : undefined;
+
+  const tags = rawTags.map((tag: string) => ({
+    slug: cleanSlug(tag),
+    title: tag,
+  }));
+
+  return {
+    id,
+    slug,
+    lang,
+    translationKey,
+    permalink: generateLocalizedPermalink(lang, slug),
+
+    publishDate,
+    updateDate,
+
+    title,
+    excerpt,
+    image,
+    imageAlt,
+
+    category,
+    tags,
+    author,
+    draft,
+    metadata,
+    Content,
+    readingTime: remarkPluginFrontmatter?.readingTime,
+  };
+};
+
+const load = async function (): Promise<Array<Post>> {
+  const posts = await getCollection('post');
+  const normalizedPosts = posts.map(async (post) => await getNormalizedPost(post));
+
+  return (await Promise.all(normalizedPosts))
+    .sort((a, b) => b.publishDate.valueOf() - a.publishDate.valueOf())
+    .filter((post) => !post.draft);
+};
+
+let _posts: Array<Post>;
+
+export const isBlogEnabled = APP_BLOG.isEnabled;
+export const isRelatedPostsEnabled = APP_BLOG.isRelatedPostsEnabled;
+export const isBlogListRouteEnabled = APP_BLOG.list.isEnabled;
+export const isBlogPostRouteEnabled = APP_BLOG.post.isEnabled;
+export const isBlogCategoryRouteEnabled = APP_BLOG.category.isEnabled;
+export const isBlogTagRouteEnabled = APP_BLOG.tag.isEnabled;
+
+export const blogListRobots = APP_BLOG.list.robots;
+export const blogPostRobots = APP_BLOG.post.robots;
+export const blogCategoryRobots = APP_BLOG.category.robots;
+export const blogTagRobots = APP_BLOG.tag.robots;
+
+export const blogPostsPerPage = APP_BLOG?.postsPerPage;
+
+export const fetchPosts = async (lang?: Lang): Promise<Array<Post>> => {
+  if (!_posts) {
+    _posts = await load();
+  }
+  return lang ? _posts.filter((post) => (post.lang ?? 'tr') === lang) : _posts;
+};
+
+export const findPostsBySlugs = async (slugs: Array<string>): Promise<Array<Post>> => {
+  if (!Array.isArray(slugs)) return [];
+  const posts = await fetchPosts();
+  return slugs.reduce((r: Array<Post>, slug: string) => {
+    posts.some((post: Post) => slug === post.slug && r.push(post));
+    return r;
+  }, []);
+};
+
+export const findPostsByIds = async (ids: Array<string>): Promise<Array<Post>> => {
+  if (!Array.isArray(ids)) return [];
+  const posts = await fetchPosts();
+  return ids.reduce((r: Array<Post>, id: string) => {
+    posts.some((post: Post) => id === post.id && r.push(post));
+    return r;
+  }, []);
+};
+
+export const findLatestPosts = async ({ count, lang }: { count?: number; lang?: Lang }): Promise<Array<Post>> => {
+  const _count = count || 4;
+  const posts = await fetchPosts(lang);
+  return posts ? posts.slice(0, _count) : [];
+};
+
+export const findTranslatedPost = async (post: Post): Promise<Post | undefined> => {
+  if (!post.translationKey) return undefined;
+  const targetLang: Lang = (post.lang ?? 'tr') === 'tr' ? 'en' : 'tr';
+  const posts = await fetchPosts(targetLang);
+  return posts.find((candidate) => candidate.translationKey === post.translationKey);
+};
+
+export const getStaticPathsBlogList = async ({ paginate }: { paginate: PaginateFunction }) => {
+  if (!isBlogEnabled || !isBlogListRouteEnabled) return [];
+
+  const trPosts = await fetchPosts('tr');
+  const enPosts = await fetchPosts('en');
+
+  const trPages = paginate(trPosts, {
+    params: { blog: 'yayinlar' },
+    pageSize: blogPostsPerPage,
+    props: { lang: 'tr' as Lang },
+  });
+
+  const enPages = paginate(enPosts, {
+    params: { blog: 'en/publications' },
+    pageSize: blogPostsPerPage,
+    props: { lang: 'en' as Lang },
+  });
+
+  return [...trPages, ...enPages];
+};
+
+export const getStaticPathsBlogPost = async () => {
+  if (!isBlogEnabled || !isBlogPostRouteEnabled) return [];
+  return (await fetchPosts()).flatMap((post) => ({
+    params: {
+      blog: post.permalink,
+    },
+    props: { post },
+  }));
+};
+
+export const getStaticPathsBlogCategory = async ({ paginate }: { paginate: PaginateFunction }) => {
+  if (!isBlogEnabled || !isBlogCategoryRouteEnabled) return [];
+
+  const posts = await fetchPosts();
+  const categories: Record<string, Taxonomy> = {};
+  posts.forEach((post) => {
+    if (post.category?.slug) {
+      categories[post.category.slug] = post.category;
+    }
+  });
+
+  return Object.keys(categories).flatMap((categorySlug) =>
+    paginate(
+      posts.filter((post) => post.category?.slug && categorySlug === post.category.slug),
+      {
+        params: { category: categorySlug, blog: CATEGORY_BASE || undefined },
+        pageSize: blogPostsPerPage,
+        props: { category: categories[categorySlug] },
+      }
+    )
+  );
+};
+
+export const getStaticPathsBlogTag = async ({ paginate }: { paginate: PaginateFunction }) => {
+  if (!isBlogEnabled || !isBlogTagRouteEnabled) return [];
+
+  const posts = await fetchPosts();
+  const tags: Record<string, Taxonomy> = {};
+  posts.forEach((post) => {
+    if (Array.isArray(post.tags)) {
+      post.tags.forEach((tag) => {
+        tags[tag.slug] = tag;
+      });
+    }
+  });
+
+  return Object.keys(tags).flatMap((tagSlug) =>
+    paginate(
+      posts.filter((post) => Array.isArray(post.tags) && post.tags.find((elem) => elem.slug === tagSlug)),
+      {
+        params: { tag: tagSlug, blog: TAG_BASE || undefined },
+        pageSize: blogPostsPerPage,
+        props: { tag: tags[tagSlug] },
+      }
+    )
+  );
+};
+
+export async function getRelatedPosts(originalPost: Post, maxResults: number = 3): Promise<Post[]> {
+  const allPosts = await fetchPosts(originalPost.lang ?? 'tr');
+  const originalTagsSet = new Set(originalPost.tags ? originalPost.tags.map((tag) => tag.slug) : []);
+
+  const postsWithScores = allPosts.reduce((acc: { post: Post; score: number }[], iteratedPost: Post) => {
+    if (iteratedPost.id === originalPost.id) return acc;
+
+    let score = 0;
+    if (iteratedPost.category && originalPost.category && iteratedPost.category.slug === originalPost.category.slug) {
+      score += 5;
+    }
+    if (iteratedPost.tags) {
+      iteratedPost.tags.forEach((tag) => {
+        if (originalTagsSet.has(tag.slug)) score += 1;
+      });
+    }
+
+    acc.push({ post: iteratedPost, score });
+    return acc;
+  }, []);
+
+  postsWithScores.sort((a, b) => b.score - a.score);
+  return postsWithScores.slice(0, maxResults).map((entry) => entry.post);
+}
+==> src/utils/frontmatter.ts <==
+import getReadingTime from 'reading-time';
+import { toString } from 'mdast-util-to-string';
+import type { RehypePlugin, RemarkPlugin } from '@astrojs/markdown-remark';
+
+export const readingTimeRemarkPlugin: RemarkPlugin = () => {
+  return function (tree, file) {
+    const textOnPage = toString(tree);
+    const readingTime = Math.ceil(getReadingTime(textOnPage).minutes);
+
+    if (typeof file?.data?.astro?.frontmatter !== 'undefined') {
+      file.data.astro.frontmatter.readingTime = readingTime;
+    }
+  };
+};
+
+export const responsiveTablesRehypePlugin: RehypePlugin = () => {
+  return function (tree) {
+    if (!tree.children) return;
+
+    for (let i = 0; i < tree.children.length; i++) {
+      const child = tree.children[i];
+
+      if (child.type === 'element' && child.tagName === 'table') {
+        tree.children[i] = {
+          type: 'element',
+          tagName: 'div',
+          properties: {
+            style: 'overflow:auto',
+          },
+          children: [child],
+        };
+
+        i++;
+      }
+    }
+  };
+};
+
+==> src/utils/images.ts <==
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { MetaDataOpenGraph } from '~/types';
+
+// Lazy-loaded glob of local images. The glob runs once and is cached.
+let _localImages: Record<string, () => Promise<unknown>> | undefined;
+
+const loadLocalImages = () => {
+  if (_localImages) return _localImages;
+  try {
+    _localImages = import.meta.glob(
+      '~/assets/images/**/*.{jpeg,jpg,png,tiff,webp,gif,svg,JPEG,JPG,PNG,TIFF,WEBP,GIF,SVG}'
+    );
+  } catch {
+    _localImages = {};
+  }
+  return _localImages;
+};
+
+/**
+ * Resolve an image reference to either ImageMetadata (local) or a string URL (remote/public).
+ * Accepts:
+ *   - `null` / `undefined`         → returned as-is
+ *   - `ImageMetadata`              → returned as-is (already imported)
+ *   - `"http(s)://…"` or `"/path"` → returned as-is (external or public/)
+ *   - `"~/assets/images/…"`        → resolved to its ImageMetadata via the glob
+ */
+export const findImage = async (
+  imagePath?: string | ImageMetadata | null
+): Promise<string | ImageMetadata | undefined | null> => {
+  if (typeof imagePath !== 'string') return imagePath;
+  if (imagePath.startsWith('http://') || imagePath.startsWith('https://') || imagePath.startsWith('/'))
+    return imagePath;
+  if (!imagePath.startsWith('~/assets/images')) return imagePath;
+
+  const images = loadLocalImages();
+  const key = imagePath.replace('~/', '/src/');
+  const loader = images[key];
+
+  if (typeof loader !== 'function') return null;
+  return ((await loader()) as { default: ImageMetadata }).default;
+};
+
+const OG_WIDTH = 1200;
+const OG_HEIGHT = 626;
+
+/**
+ * Adapt OpenGraph images to absolute, optimized URLs.
+ * Used by Metadata.astro to produce social-card-ready URLs.
+ */
+export const adaptOpenGraphImages = async (
+  openGraph: MetaDataOpenGraph = {},
+  astroSite: URL | undefined = new URL('')
+): Promise<MetaDataOpenGraph> => {
+  if (!openGraph?.images?.length) return openGraph;
+
+  const adaptedImages = await Promise.all(
+    openGraph.images.map(async (image) => {
+      if (!image?.url) return { url: '' };
+
+      const resolved = await findImage(image.url);
+      if (!resolved) return { url: '' };
+
+      // Generate an optimized JPG via Astro's image service (Sharp by default).
+      const optimized = await getImage({
+        src: resolved,
+        width: OG_WIDTH,
+        height: OG_HEIGHT,
+        format: 'jpg',
+      });
+
+      return {
+        url: String(new URL(optimized.src, astroSite)),
+        width: Number(optimized.attributes.width) || OG_WIDTH,
+        height: Number(optimized.attributes.height) || OG_HEIGHT,
+      };
+    })
+  );
+
+  return { ...openGraph, images: adaptedImages };
+};
+
+==> src/utils/permalinks.ts <==
+import slugify from 'limax';
+
+import { SITE, APP_BLOG } from 'astrowind:config';
+
+import { trim } from '~/utils/utils';
+
+export const trimSlash = (s: string) => trim(trim(s, '/'));
+const createPath = (...params: string[]) => {
+  const paths = params
+    .map((el) => trimSlash(el))
+    .filter((el) => !!el)
+    .join('/');
+  return '/' + paths + (SITE.trailingSlash && paths ? '/' : '');
+};
+
+const BASE_PATHNAME = SITE.base || '/';
+
+export const cleanSlug = (text = '') =>
+  trimSlash(text)
+    .split('/')
+    .map((slug) => slugify(slug))
+    .join('/');
+
+export const BLOG_BASE = cleanSlug(APP_BLOG?.list?.pathname);
+export const CATEGORY_BASE = cleanSlug(APP_BLOG?.category?.pathname);
+export const TAG_BASE = cleanSlug(APP_BLOG?.tag?.pathname) || 'tag';
+
+export const POST_PERMALINK_PATTERN = trimSlash(APP_BLOG?.post?.permalink || `${BLOG_BASE}/%slug%`);
+
+/** */
+export const getCanonical = (path = ''): string | URL => {
+  const url = String(new URL(path, SITE.site));
+  if (SITE.trailingSlash == false && path && url.endsWith('/')) {
+    return url.slice(0, -1);
+  } else if (SITE.trailingSlash == true && path && !url.endsWith('/')) {
+    return url + '/';
+  }
+  return url;
+};
+
+/** */
+export const getPermalink = (slug = '', type = 'page'): string => {
+  let permalink: string;
+
+  if (
+    slug.startsWith('https://') ||
+    slug.startsWith('http://') ||
+    slug.startsWith('://') ||
+    slug.startsWith('#') ||
+    slug.startsWith('javascript:')
+  ) {
+    return slug;
+  }
+
+  switch (type) {
+    case 'home':
+      permalink = getHomePermalink();
+      break;
+
+    case 'blog':
+      permalink = getBlogPermalink();
+      break;
+
+    case 'asset':
+      permalink = getAsset(slug);
+      break;
+
+    case 'category':
+      permalink = createPath(CATEGORY_BASE, trimSlash(slug));
+      break;
+
+    case 'tag':
+      permalink = createPath(TAG_BASE, trimSlash(slug));
+      break;
+
+    case 'post':
+      permalink = createPath(trimSlash(slug));
+      break;
+
+    case 'page':
+    default:
+      permalink = createPath(slug);
+      break;
+  }
+
+  return definitivePermalink(permalink);
+};
+
+/** */
+export const getHomePermalink = (): string => getPermalink('/');
+
+/** */
+export const getBlogPermalink = (): string => getPermalink(BLOG_BASE);
+
+/** */
+export const getAsset = (path: string): string =>
+  '/' +
+  [BASE_PATHNAME, path]
+    .map((el) => trimSlash(el))
+    .filter((el) => !!el)
+    .join('/');
+
+/** */
+const definitivePermalink = (permalink: string): string => createPath(BASE_PATHNAME, permalink);
+
+==> src/utils/utils.ts <==
+import { I18N } from 'astrowind:config';
+
+export const formatter: Intl.DateTimeFormat = new Intl.DateTimeFormat(I18N?.language, {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+export const getFormattedDate = (date: Date): string => (date ? formatter.format(date) : '');
+
+/**
+ * Shortens text at a word boundary so it fits a limit (meta descriptions are
+ * cut by search engines at about 155 characters). Adds an ellipsis when cut.
+ */
+export const truncateAtWord = (text = '', limit = 155): string => {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > limit / 2 ? cut.slice(0, lastSpace) : cut).replace(/[\s,;:.]+$/, '')}…`;
+};
+
+export const trim = (str = '', ch?: string) => {
+  let start = 0,
+    end = str.length || 0;
+  while (start < end && str[start] === ch) ++start;
+  while (end > start && str[end - 1] === ch) --end;
+  return start > 0 || end < str.length ? str.substring(start, end) : str;
+};
+
+/** Grid column classes for the `columns` prop shared by several widgets. */
+export const getColumnsClass = (columns?: number, fallback = ''): string =>
+  columns === 4
+    ? 'lg:grid-cols-4 md:grid-cols-3 sm:grid-cols-2'
+    : columns === 3
+      ? 'lg:grid-cols-3 sm:grid-cols-2'
+      : columns === 2
+        ? 'sm:grid-cols-2'
+        : fallback;
+
+==> tsconfig.json <==
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "allowJs": true,
+    "baseUrl": ".",
+    "paths": {
+      "~/*": [
+        "src/*"
+      ]
+    },
+    "jsx": "react-jsx",
+    "jsxImportSource": "react"
+  },
+  "include": [
+    ".astro/types.d.ts",
+    "**/*"
+  ],
+  "exclude": [
+    "dist/"
+  ]
+}
+
+---Header.astro 
+
+---
+import { Icon } from 'astro-icon/components';
+import Logo from '~/components/Logo.astro';
+import ToggleTheme from '~/components/common/ToggleTheme.astro';
+import ToggleMenu from '~/components/common/ToggleMenu.astro';
+import Button from '~/components/ui/Button.astro';
+
+import { getHomePermalink, trimSlash, getAsset } from '~/utils/permalinks';
+import type { CallToAction } from '~/types';
+
+interface Link {
+  text?: string;
+  href?: string;
+  ariaLabel?: string;
+  icon?: string;
+}
+
+interface MenuLink extends Link {
+  links?: Array<MenuLink>;
+}
+
+interface LangSwitch {
+  current: 'tr' | 'en';
+  targetHref: string;
+  targetLabel: string;
+  ariaLabel: string;
+}
+
+export interface Props {
+  id?: string;
+  links?: Array<MenuLink>;
+  actions?: Array<CallToAction>;
+  isSticky?: boolean;
+  isDark?: boolean;
+  isFullWidth?: boolean;
+  showToggleTheme?: boolean;
+  showRssFeed?: boolean;
+  position?: string;
+  homeHref?: string;
+  navAriaLabel?: string;
+  langSwitch?: LangSwitch;
+}
+
+const {
+  id = 'header',
+  links = [],
+  actions = [],
+  isSticky = false,
+  isDark = false,
+  isFullWidth = false,
+  showToggleTheme = false,
+  showRssFeed = false,
+  position = 'center',
+  homeHref = getHomePermalink(),
+  navAriaLabel = 'Main navigation',
+  langSwitch,
+} = Astro.props;
+
+const currentPath = `/${trimSlash(new URL(Astro.url).pathname)}`;
+const isActive = (href?: string) => typeof href === 'string' && `/${trimSlash(href)}` === currentPath;
+
+const persistKey = `header-${Array.from(
+  JSON.stringify({
+    links,
+    actions,
+    isSticky,
+    isDark,
+    isFullWidth,
+    showToggleTheme,
+    showRssFeed,
+    position,
+    homeHref,
+    langSwitch,
+  })
+)
+  .reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7)
+  .toString(36)}`;
+---
+
+<aw-header transition:persist={persistKey}>
+  <header
+    class:list={[
+      { sticky: isSticky, relative: !isSticky, dark: isDark },
+      'top-0 z-40 flex-none mx-auto w-full border-b border-gray-50/0 transition-[opacity] ease-in-out',
+    ]}
+    {...isSticky ? { 'data-aw-sticky-header': true } : {}}
+    {...id ? { id } : {}}
+  >
+    <div class="absolute inset-0"></div>
+    <div
+      class:list={[
+        'relative text-default py-3 px-3 lg:px-6 mx-auto w-full',
+        { 'lg:flex lg:justify-between': position !== 'center' },
+        { 'lg:grid lg:grid-cols-3 lg:items-center': position === 'center' },
+        { 'max-w-7xl': !isFullWidth },
+      ]}
+    >
+      <div class:list={[{ 'mr-auto rtl:mr-0 rtl:ml-auto': position === 'right' }, 'flex justify-between']}>
+        <a class="flex items-center" href={homeHref}>
+          <Logo />
+        </a>
+        <div class="flex items-center gap-2 lg:hidden">
+          {
+            langSwitch && (
+              <a
+                href={langSwitch.targetHref}
+                aria-label={langSwitch.ariaLabel}
+                class="inline-flex items-center px-2.5 py-1 text-xs font-semibold tracking-wider uppercase border border-slate-300 dark:border-slate-700 rounded text-default hover:border-primary hover:text-primary transition-colors"
+              >
+                {langSwitch.targetLabel}
+              </a>
+            )
+          }
+          <ToggleMenu />
+        </div>
+      </div>
+
+      <nav
+        class="items-center w-full lg:w-auto hidden lg:flex lg:mx-5 text-default overflow-y-auto overflow-x-hidden lg:overflow-visible lg:justify-self-center"
+        aria-label={navAriaLabel}
+      >
+        <ul
+          class="flex flex-col lg:flex-row lg:self-center w-full lg:w-auto text-xl lg:text-[0.9375rem] tracking-[0.01rem] font-medium lg:justify-center"
+        >
+          {
+            links.map(({ text, href, links }) => (
+              <li class={links?.length ? 'dropdown' : ''}>
+                {links?.length ? (
+                  <>
+                    <button
+                      type="button"
+                      class="hover:text-link dark:hover:text-white px-4 py-3 flex items-center whitespace-nowrap"
+                    >
+                      {text}{' '}
+                      <Icon
+                        name="tabler:chevron-down"
+                        class="w-3.5 h-3.5 ml-0.5 rtl:ml-0 rtl:mr-0.5 hidden lg:inline"
+                      />
+                    </button>
+                    <ul class="dropdown-menu lg:backdrop-blur-md dark:lg:bg-slate-900 dark:lg:border dark:lg:border-slate-700/50 rounded lg:absolute pl-4 lg:pl-0 lg:hidden font-medium lg:bg-white/90 lg:min-w-[200px] drop-shadow-xl">
+                      {links.map(({ text: text2, href: href2 }) => (
+                        <li>
+                          <a
+                            class:list={[
+                              'first:rounded-t last:rounded-b lg:hover:bg-gray-100 hover:text-link dark:hover:text-white dark:hover:bg-gray-700 py-2 px-5 block whitespace-nowrap',
+                              { 'aw-link-active': isActive(href2) },
+                            ]}
+                            href={href2}
+                          >
+                            {text2}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <a
+                    class:list={[
+                      'hover:text-link dark:hover:text-white px-4 py-3 flex items-center whitespace-nowrap',
+                      { 'aw-link-active': isActive(href) },
+                    ]}
+                    href={href}
+                  >
+                    {text}
+                  </a>
+                )}
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <div
+        class:list={[
+          { 'ml-auto rtl:ml-0 rtl:mr-auto': position === 'left' },
+          'hidden lg:self-center lg:flex items-center lg:mb-0 fixed w-full lg:w-auto lg:static justify-end left-0 rtl:left-auto rtl:right-0 bottom-0 p-3 lg:p-0 lg:justify-self-end',
+        ]}
+      >
+        <div class="items-center flex justify-between w-full lg:w-auto gap-2">
+          <div class="flex items-center gap-1">
+            {
+              langSwitch && (
+                <a
+                  href={langSwitch.targetHref}
+                  aria-label={langSwitch.ariaLabel}
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold tracking-wider uppercase border border-slate-300 dark:border-slate-700 rounded-md text-default hover:border-primary hover:text-primary transition-colors"
+                >
+                  <Icon name="tabler:world" class="w-4 h-4 opacity-75" />
+                  <span>{langSwitch.current.toUpperCase()}</span>
+                  <span class="opacity-40">/</span>
+                  <span class="opacity-65">{langSwitch.targetLabel}</span>
+                </a>
+              )
+            }
+            {showToggleTheme && <ToggleTheme iconClass="w-6 h-6 lg:w-5 lg:h-5 lg:inline-block" />}
+            {
+              showRssFeed && (
+                <a
+                  class="text-muted dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 rounded-lg text-sm p-2.5 inline-flex items-center"
+                  aria-label="RSS Feed"
+                  href={getAsset('/rss.xml')}
+                >
+                  <Icon name="tabler:rss" class="w-5 h-5" />
+                </a>
+              )
+            }
+          </div>
+          {
+            actions?.length ? (
+              <span class="ml-2 rtl:ml-0 rtl:mr-2">
+                {actions.map((btnProps) => (
+                  <Button {...btnProps} class="ml-1 py-2 px-5 font-semibold shadow-none text-sm w-auto" />
+                ))}
+              </span>
+            ) : (
+              ''
+            )
+          }
+        </div>
+      </div>
+    </div>
+  </header>
+</aw-header>
+
+<style>
+  aw-header {
+    display: contents;
+  }
+</style>
+
+<script>
+  class AwHeader extends HTMLElement {
+    private onScroll?: () => void;
+    private mql?: MediaQueryList;
+    private onMqlChange?: () => void;
+    private onPageLoad = () => {
+      this.updateActiveLinks();
+      this.closeOpenDropdown();
+    };
+
+    connectedCallback() {
+      const header = this.querySelector<HTMLElement>('#header');
+      const toggle = this.querySelector<HTMLElement>('[data-aw-toggle-menu]');
+      const nav = this.querySelector<HTMLElement>('#header nav');
+      const lastChild = this.querySelector<HTMLElement>('#header > div > div:last-child');
+
+      this.updateActiveLinks();
+      document.addEventListener('astro:page-load', this.onPageLoad);
+
+      const closeMenu = () => {
+        toggle?.classList.remove('expanded');
+        toggle?.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('overflow-hidden');
+        header?.classList.remove('h-screen', 'expanded', 'bg-page');
+        nav?.classList.add('hidden');
+        lastChild?.classList.add('hidden');
+      };
+
+      toggle?.addEventListener('click', () => {
+        const expanded = toggle.classList.toggle('expanded');
+        toggle.setAttribute('aria-expanded', String(expanded));
+        document.body.classList.toggle('overflow-hidden');
+        header?.classList.toggle('h-screen');
+        header?.classList.toggle('expanded');
+        header?.classList.toggle('bg-page');
+        nav?.classList.toggle('hidden');
+        lastChild?.classList.toggle('hidden');
+      });
+
+      nav?.addEventListener('click', closeMenu);
+
+      nav?.addEventListener('click', (e) => {
+        const link = (e.target as HTMLElement)?.closest<HTMLElement>('.dropdown-menu a');
+        if (link) link.blur();
+      });
+
+      this.mql = window.matchMedia('(max-width: 1023px)');
+      this.onMqlChange = () => closeMenu();
+      this.mql.addEventListener('change', this.onMqlChange);
+
+      if (header?.hasAttribute('data-aw-sticky-header')) {
+        let ticking = false;
+        const applyStyles = () => {
+          if (window.scrollY > 60) header.classList.add('scroll');
+          else header.classList.remove('scroll');
+          ticking = false;
+        };
+        this.onScroll = () => {
+          if (!ticking) {
+            window.requestAnimationFrame(applyStyles);
+            ticking = true;
+          }
+        };
+        applyStyles();
+        document.addEventListener('scroll', this.onScroll, { passive: true });
+      }
+
+      document.documentElement.classList.add('motion-safe:scroll-smooth');
+    }
+
+    disconnectedCallback() {
+      if (this.onScroll) document.removeEventListener('scroll', this.onScroll);
+      if (this.mql && this.onMqlChange) this.mql.removeEventListener('change', this.onMqlChange);
+      document.removeEventListener('astro:page-load', this.onPageLoad);
+    }
+
+    private closeOpenDropdown() {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && this.contains(active) && active.closest('.dropdown')) active.blur();
+    }
+
+    private updateActiveLinks() {
+      const norm = (p: string) => '/' + p.replace(/^\/+|\/+$/g, '');
+      const current = norm(window.location.pathname);
+      this.querySelectorAll<HTMLAnchorElement>('nav a[href]').forEach((a) => {
+        const url = new URL(a.href, window.location.href);
+        const isPathLink =
+          url.origin === window.location.origin && !url.hash && !a.getAttribute('href')?.startsWith('#');
+        a.classList.toggle('aw-link-active', isPathLink && norm(url.pathname) === current);
+      });
+    }
+  }
+
+  if (!customElements.get('aw-header')) {
+    customElements.define('aw-header', AwHeader);
+  }
+</script>
+
+
+---Footer.astro
+
+
+---
+import { Icon } from 'astro-icon/components';
+import { SITE } from 'astrowind:config';
+import { getHomePermalink } from '~/utils/permalinks';
+
+interface Link {
+  text?: string;
+  href?: string;
+  ariaLabel?: string;
+  icon?: string;
+}
+
+interface Links {
+  title?: string;
+  links: Array<Link>;
+}
+
+export interface Props {
+  links: Array<Links>;
+  secondaryLinks: Array<Link>;
+  socialLinks: Array<Link>;
+  footNote?: string;
+  theme?: string;
+}
+
+const { socialLinks = [], secondaryLinks = [], links = [], footNote = '', theme = 'light' } = Astro.props;
+---
+
+<footer class:list={[{ dark: theme === 'dark' }, 'relative border-t border-gray-200 dark:border-slate-800 not-prose']}>
+  <div class="dark:bg-dark absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+  <div
+    class="relative max-w-7xl mx-auto px-4 sm:px-6 dark:text-slate-300 intersect-once intersect-quarter intersect-no-queue motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade"
+  >
+    <div class="grid grid-cols-12 gap-4 gap-y-8 sm:gap-8 py-8 md:py-12">
+      <div class="col-span-12 lg:col-span-4">
+        <div class="mb-2">
+          <a class="inline-block font-bold text-xl" href={getHomePermalink()}>{SITE?.name}</a>
+        </div>
+        <div class="text-sm text-muted flex gap-1">
+          {
+            secondaryLinks.map(({ text, href }, index) => (
+              <>
+                {index !== 0 ? ' · ' : ''}
+                <a
+                  class="text-muted hover:text-gray-700 dark:text-gray-400 hover:underline transition duration-150 ease-in-out"
+                  href={href}
+                  set:html={text}
+                />
+              </>
+            ))
+          }
+        </div>
+      </div>
+      {
+        links.map(({ title, links }) => (
+          <div class="col-span-6 md:col-span-3 lg:col-span-2">
+            <div class="dark:text-gray-300 font-medium mb-2">{title}</div>
+            {links && Array.isArray(links) && links.length > 0 && (
+              <ul class="text-sm">
+                {links.map(({ text, href, ariaLabel }) => (
+                  <li class="mb-2">
+                    <a
+                      class="text-muted hover:text-gray-700 hover:underline dark:text-gray-400 transition duration-150 ease-in-out"
+                      href={href}
+                      aria-label={ariaLabel}
+                    >
+                      <Fragment set:html={text} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))
+      }
+    </div>
+    <div class="md:flex md:items-center md:justify-between py-6 md:py-8">
+      {
+        socialLinks?.length ? (
+          <ul class="flex mb-4 md:order-1 -ml-2 md:ml-4 md:mb-0 rtl:ml-0 rtl:-mr-2 rtl:md:ml-0 rtl:md:mr-4">
+            {socialLinks.map(({ ariaLabel, href, text, icon }) => (
+              <li>
+                <a
+                  class="text-muted dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 rounded-lg text-sm p-2.5 inline-flex items-center"
+                  aria-label={ariaLabel}
+                  href={href}
+                >
+                  {icon && <Icon name={icon} class="w-5 h-5" />}
+                  <Fragment set:html={text} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          ''
+        )
+      }
+
+      <div class="text-sm mr-4 dark:text-muted">
+        <Fragment set:html={footNote} />
+      </div>
+    </div>
+  </div>
+</footer>
